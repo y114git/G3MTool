@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.8] - 2026-11-28
+
+### Changed
+
+- Updated to G3MLib 1.1.8.
+
 ## [1.3.7] - 2026-11-25
 
 ### Changed

@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/CLI-1.3.7-3F8F3F?style=for-the-badge" alt="G3MTool CLI 1.3.7">
-  <img src="https://img.shields.io/badge/GUI-1.0.7-3F8F3F?style=for-the-badge" alt="G3MTool GUI 1.0.7">
+  <img src="https://img.shields.io/badge/CLI-1.3.8-3F8F3F?style=for-the-badge" alt="G3MTool CLI 1.3.8">
+  <img src="https://img.shields.io/badge/GUI-1.0.8-3F8F3F?style=for-the-badge" alt="G3MTool GUI 1.0.8">
   <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Avalonia-12-8B44AC?style=for-the-badge" alt="Avalonia 12">
   <a href="https://github.com/y114git/G3MTool/releases"><img src="https://img.shields.io/github/downloads/y114git/G3MTool/total?style=for-the-badge" alt="Total downloads"></a>
