@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.9] - 2026-12-04
+
+### Changed
+
+- Updated to G3MLib 1.1.9: an open data file holds less memory, reading is faster, and patches that delete resources still used by other deleted resources apply.
+
 ## [1.3.8] - 2026-11-28
 
 ### Changed
