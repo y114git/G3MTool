@@ -77,6 +77,12 @@ internal static class BatchPatchService
 
     public static async Task<BatchResult> MergeBatchAsync(IReadOnlyList<string> setSpecs, BatchOptions options)
     {
+        try { return await MergeBatchCoreAsync(setSpecs, options); }
+        catch (OperationCanceledException) when (options.ReturnOnCancel) { return new BatchResult { Cancelled = true, Total = setSpecs.Count }; }
+    }
+
+    private static async Task<BatchResult> MergeBatchCoreAsync(IReadOnlyList<string> setSpecs, BatchOptions options)
+    {
         ValidateOriginal(options.OriginalPath);
         var applyDirectory = string.IsNullOrWhiteSpace(options.ApplyDir) ? Directory.GetCurrentDirectory() : Path.GetFullPath(options.ApplyDir);
         Directory.CreateDirectory(applyDirectory);
@@ -127,7 +133,13 @@ internal static class BatchPatchService
         return jobs;
     }
 
-    private static async Task<BatchResult> RunAsync(Task<List<Job>> jobsTask, BatchOptions options, Func<Job, BatchOptions, Task<BatchItemResult>> execute) => await RunAsync(await jobsTask, options, execute);
+    private static async Task<BatchResult> RunAsync(Task<List<Job>> jobsTask, BatchOptions options, Func<Job, BatchOptions, Task<BatchItemResult>> execute)
+    {
+        List<Job> jobs;
+        try { jobs = await jobsTask; }
+        catch (OperationCanceledException) when (options.ReturnOnCancel) { return new BatchResult { Cancelled = true }; }
+        return await RunAsync(jobs, options, execute);
+    }
 
     private static async Task<BatchResult> RunAsync(IReadOnlyList<Job> jobs, BatchOptions options, Func<Job, BatchOptions, Task<BatchItemResult>> execute)
     {
