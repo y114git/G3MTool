@@ -1,18 +1,12 @@
 using System.CommandLine;
 using System.IO.Compression;
-using System.Text.Json;
 using G3MLib.DataFile;
+using G3MToolCLI.Services.Execution;
 
 namespace G3MToolCLI.Commands;
 
 public static class InfoCommand
 {
-
-    private static readonly JsonSerializerOptions s_jsonOptions = new()
-    {
-        WriteIndented = true
-    };
-
     private static bool IsPatchExtension(string? extension)
     {
         var text = extension?.ToLowerInvariant();
@@ -39,7 +33,11 @@ public static class InfoCommand
             var cacheDir = parseResult.GetValue(cacheOption);
             var jsonOutput = Program.JsonOutput;
             var cacheOptions = G3MCacheOptions.FromDirectory(cacheDir?.FullName);
-            if (IsPatchExtension(Path.GetExtension(target.FullName)))
+            if (target.Exists && XDeltaProcess.IsVcdiff(target.FullName))
+            {
+                InfoPrinter.PrintXDelta(target.FullName, jsonOutput, Console.Out);
+            }
+            else if (IsPatchExtension(Path.GetExtension(target.FullName)))
             {
                 await ShowPatchInfoAsync(target.FullName, verbose, jsonOutput);
             }
@@ -60,7 +58,7 @@ public static class InfoCommand
                 var cached = G3MCacheService.TryReadDataInfoSnapshot(path, cacheOptions);
                 if (cached != null)
                 {
-                    InfoPrinter.PrintSnapshot(cached, jsonOutput);
+                    InfoPrinter.PrintSnapshot(cached, jsonOutput, Console.Out);
                     return;
                 }
             }
@@ -70,7 +68,7 @@ public static class InfoCommand
             {
                 await G3MCacheService.WriteDataInfoCacheAsync(path, G3MCacheService.BuildInfoSnapshot(path, data), cacheOptions);
             }
-            InfoPrinter.PrintDataFile(path, data, verbose, jsonOutput);
+            InfoPrinter.PrintDataFile(path, data, verbose, jsonOutput, Console.Out);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -94,45 +92,7 @@ public static class InfoCommand
             await ShowArchiveInfoAsync(path, result.Error, verbose);
             return;
         }
-        var manifest = result.Manifest;
-        if (jsonOutput)
-        {
-            Console.WriteLine(JsonSerializer.Serialize(manifest, s_jsonOptions));
-            return;
-        }
-        Console.WriteLine("G3M Patch: " + Path.GetFileName(path));
-        Console.WriteLine("Created: " + manifest.CreatedAt);
-        Console.WriteLine("Tool: " + manifest.Tool?.Name + " v" + manifest.Tool?.Version);
-        Console.WriteLine();
-        Console.WriteLine("Original:");
-        Console.WriteLine("  File: " + manifest.Original?.Filename);
-        Console.WriteLine($"  Size: {manifest.Original?.Size:N0} bytes");
-        Console.WriteLine("  GMS: " + manifest.Original?.GmsVersion);
-        Console.WriteLine();
-        Console.WriteLine("Statistics:");
-        Console.WriteLine($"  Changed: {manifest.Statistics?.TotalChanged ?? 0}");
-        Console.WriteLine($"  New: {manifest.Statistics?.TotalNew ?? 0}");
-        Console.WriteLine($"  Deleted: {manifest.Statistics?.TotalDeleted ?? 0}");
-        if (verbose && manifest.Resources != null)
-        {
-            PrintResourcesByType(manifest.Resources);
-        }
-    }
-
-    private static void PrintResourcesByType(Dictionary<string, ResourceTypeChanges> resources)
-    {
-        Console.WriteLine();
-        Console.WriteLine("Resources by type:");
-        foreach (var (type, changes) in resources)
-        {
-            var changed = changes.Changed?.Count ?? 0;
-            var newRes = changes.New?.Count ?? 0;
-            var deleted = changes.Deleted?.Count ?? 0;
-            if (changed + newRes + deleted > 0)
-            {
-                Console.WriteLine($"  {type}: {changed} changed, {newRes} new, {deleted} deleted");
-            }
-        }
+        InfoPrinter.PrintPatch(path, result.Manifest, verbose, jsonOutput, Console.Out);
     }
 
     // A patch whose manifest cannot be read may still be a zip archive: list what it holds.
