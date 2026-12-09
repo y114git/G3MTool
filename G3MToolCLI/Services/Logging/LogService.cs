@@ -64,8 +64,7 @@ public static class LogService
         WriteToFile(message);
         if (Verbose && !Suppress)
         {
-            EndProgressLine();
-            Console.WriteLine(message);
+            WriteLineAfterProgress(() => Console.WriteLine(message));
         }
     }
 
@@ -74,16 +73,14 @@ public static class LogService
         WriteToFile(message);
         if (!Suppress)
         {
-            EndProgressLine();
-            Console.WriteLine(message);
+            WriteLineAfterProgress(() => Console.WriteLine(message));
         }
     }
 
     public static void Error(string message)
     {
         WriteToFile("Error: " + message);
-        EndProgressLine();
-        Console.Error.WriteLine("Error: " + message);
+        WriteLineAfterProgress(() => Console.Error.WriteLine("Error: " + message));
     }
 
     public static void Warning(string message)
@@ -91,10 +88,12 @@ public static class LogService
         WriteToFile("[Warning] " + message);
         if (!Suppress)
         {
-            EndProgressLine();
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.WriteLine("[Warning] " + message);
-            Console.ResetColor();
+            WriteLineAfterProgress(() =>
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine("[Warning] " + message);
+                Console.ResetColor();
+            });
         }
     }
 
@@ -127,6 +126,16 @@ public static class LogService
         using (_lock.EnterScope())
         {
             _lastProgressPercent = -1;
+        }
+    }
+
+    // Ending the progress line and printing under one lock keeps progress from another thread out of between them.
+    private static void WriteLineAfterProgress(Action write)
+    {
+        using (_lock.EnterScope())
+        {
+            EndProgressLine();
+            write();
         }
     }
 
