@@ -181,8 +181,9 @@ public sealed partial class ModdingOperationService
         if (!Path.GetExtension(inputPath).Equals(".csx", StringComparison.OrdinalIgnoreCase))
             return await PatchInputService.MaterializeDataAsync(originalPath, inputPath, temporaryDirectory);
 
-        var output = Path.Combine(temporaryDirectory, "script-output" + Path.GetExtension(originalPath));
-        var result = await ScriptExecutionService.RunAsync(inputPath, originalPath, output, [], _interaction, cancellationToken);
+        // The script output must read as a data file, not as a folder, so a name without an extension gets one.
+        var output = Path.Combine(temporaryDirectory, "script-output" + (Path.HasExtension(originalPath) ? Path.GetExtension(originalPath) : ".win"));
+        var result = await ScriptExecutionService.RunAsync(inputPath, originalPath, output, [], new ScriptRunSettings(_interaction), cancellationToken);
         if (!result.Success) throw new InvalidOperationException(result.Error ?? "Script execution failed.");
         PatchInputService.CopyExternalAudioGroups(originalPath, output);
         return output;

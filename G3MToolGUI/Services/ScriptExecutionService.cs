@@ -1,19 +1,27 @@
 using G3MLib.DataFile;
 using G3MLib.DataFile.Scripting;
 using G3MLib.Modding.Logging;
+using G3MToolCLI.Services.Execution;
 
 namespace G3MToolGUI.Services;
 
 public sealed record ScriptExecutionResult(bool Success, string? Error = null);
 
+/// <summary>What a script run may use besides its files: a host for dialogs and pickers, and a time limit.</summary>
+public sealed record ScriptRunSettings(ScriptInteraction? Interaction = null, TimeSpan? Timeout = null);
+
 public static class ScriptExecutionService
 {
-    /// <summary>Runs a script. Cancelling the token stops it at its next library call and throws <see cref="OperationCanceledException"/>.</summary>
-    public static async Task<ScriptExecutionResult> RunAsync(string scriptPath, string? dataPath, string? outputPath, IReadOnlyList<string> arguments, ScriptInteraction? interaction = null, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Runs a script. <paramref name="outputPath"/> is a folder that receives the script's exports, or a data file to save (see <see cref="ScriptOutputTarget"/>).
+    /// Cancelling the token stops the script at its next library call and throws <see cref="OperationCanceledException"/>; a <see cref="ScriptRunSettings.Timeout"/> ends it with an error.
+    /// </summary>
+    public static async Task<ScriptExecutionResult> RunAsync(string scriptPath, string? dataPath, string? outputPath, IReadOnlyList<string> arguments, ScriptRunSettings? settings = null, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(scriptPath)) return new(false, "Script was not found.");
         if (dataPath is not null && !File.Exists(dataPath)) return new(false, "Data file was not found.");
-        if (dataPath is not null && string.IsNullOrWhiteSpace(outputPath)) return new(false, "Choose an output data path.");
+        var (savePath, exportDirectory) = ScriptOutputTarget.Resolve(outputPath);
+        if (dataPath is not null && savePath is null) LogService.Warning("The data file will not be saved. Set an output file to save it.");
 
         GameMakerData? data = null;
         GuiScriptGlobals? globals = null;
@@ -27,16 +35,16 @@ public static class ScriptExecutionService
             }
 
             var fullScriptPath = Path.GetFullPath(scriptPath);
-            globals = new(data, dataPath ?? fullScriptPath, fullScriptPath, outputPath, arguments is [var firstArgument, ..] ? firstArgument : null) { Interaction = interaction };
-            var result = await ScriptRunner.RunAsync(fullScriptPath, globals, cancellationToken);
-            if (result.Cancelled) throw new OperationCanceledException(cancellationToken);
+            var exports = exportDirectory ?? (savePath is null ? null : Path.GetDirectoryName(savePath));
+            if (!string.IsNullOrEmpty(exports)) Directory.CreateDirectory(exports);
+            globals = new(data, dataPath ?? fullScriptPath, fullScriptPath, exports, arguments is [var firstArgument, ..] ? firstArgument : null) { Interaction = settings?.Interaction };
+            var result = await ScriptRunner.RunAsync(fullScriptPath, globals, cancellationToken, settings?.Timeout);
+            if (result.Cancelled && cancellationToken.IsCancellationRequested) throw new OperationCanceledException(cancellationToken);
             if (!result.Success) return new(false, result.Error);
 
-            if (globals.Data is not null && outputPath is not null)
+            if (globals.Data is not null && savePath is not null)
             {
-                var directory = Path.GetDirectoryName(Path.GetFullPath(outputPath));
-                if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-                G3MLib.Modding.Patching.PatchInputService.WriteDataFile(globals.Data, outputPath, dataPath);
+                G3MLib.Modding.Patching.PatchInputService.WriteDataFile(globals.Data, savePath, dataPath);
             }
 
             return new(true);
@@ -56,12 +64,12 @@ public static class ScriptExecutionService
 /// <summary>Script globals of the window: dialogs and pickers go through <see cref="ScriptInteraction"/>, and without one they throw.</summary>
 public sealed class GuiScriptGlobals : ScriptGlobals
 {
-    public GuiScriptGlobals(GameMakerData? data, string filePath, string scriptPath, string? outputPath, string? inputDirectory)
+    public GuiScriptGlobals(GameMakerData? data, string filePath, string scriptPath, string? exportDirectory, string? inputDirectory)
         : base(data, filePath, scriptPath)
     {
         ExePath = Path.GetDirectoryName(scriptPath) ?? Environment.CurrentDirectory;
         DataFilePath = data is null ? string.Empty : filePath;
-        OutputDir = string.IsNullOrWhiteSpace(outputPath) ? string.Empty : Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? string.Empty;
+        OutputDir = exportDirectory ?? string.Empty;
         InputDir = inputDirectory ?? string.Empty;
         MessageHandler = message => LogService.Info("[Script] " + message);
         WarningHandler = message => LogService.Warning("[Script] " + message);

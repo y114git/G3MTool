@@ -40,6 +40,7 @@
 
   <ItemGroup>
     <Compile Include="..\G3MToolCLI\Services\Execution\XDeltaProcess.cs" Link="Services\XDeltaProcess.cs" />
+    <Compile Include="..\G3MToolCLI\Services\Execution\ScriptOutputTarget.cs" Link="Services\ScriptOutputTarget.cs" />
   </ItemGroup>
 
   <ItemGroup>

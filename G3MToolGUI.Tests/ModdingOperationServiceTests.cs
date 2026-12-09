@@ -118,7 +118,7 @@ public sealed class ModdingOperationServiceTests
                 SaveFile = (_, _) => Task.FromResult<string?>("output.win"),
                 ChooseDirectory = () => Task.FromResult<string?>(null)
             };
-            var run = Task.Run(() => ScriptExecutionService.RunAsync(script, null, null, [], interaction), TestContext.Current.CancellationToken);
+            var run = Task.Run(() => ScriptExecutionService.RunAsync(script, null, null, [], new ScriptRunSettings(interaction)), TestContext.Current.CancellationToken);
             await requested.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
             Assert.False(run.IsCompleted);
             response.SetResult(false);
@@ -526,6 +526,60 @@ public sealed class ModdingOperationServiceTests
             Assert.Equal("Cancelled.", result.Summary);
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task ScriptOutputFolderReceivesExportsAndKeepsTheDataUnsaved()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-script-folder-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            CreateRoomData(original);
+            var script = Path.Combine(directory, "export.csx");
+            await File.WriteAllTextAsync(script, "File.WriteAllText(Path.Combine(OutputDir, \"rooms.txt\"), Data.Rooms.Count > 0 ? \"exported\" : \"empty\");", TestContext.Current.CancellationToken);
+            var exports = Path.Combine(directory, "exports");
+            using ModdingOperationService service = new();
+
+            var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.RunScript, OriginalPath = original, PrimaryPath = script, OutputPath = exports }, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, result.Summary);
+            Assert.Equal("exported", await File.ReadAllTextAsync(Path.Combine(exports, "rooms.txt"), TestContext.Current.CancellationToken));
+            Assert.Equal([Path.Combine(exports, "rooms.txt")], Directory.GetFiles(exports));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task ScriptTimeLimitEndsARunawayScriptWithAnError()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-script-limit-").FullName;
+        try
+        {
+            var script = Path.Combine(directory, "loop.csx");
+            await File.WriteAllTextAsync(script, "while (true) ScriptMessage(\"tick\");", TestContext.Current.CancellationToken);
+            using ModdingOperationService service = new();
+
+            var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.RunScript, PrimaryPath = script, TimeLimit = "1" }, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+            Assert.False(result.Success);
+            Assert.Contains("timed out", result.Summary, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("soon")]
+    public async Task ScriptTimeLimitMustBeAPositiveNumberOfSeconds(string limit)
+    {
+        using ModdingOperationService service = new();
+
+        var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.RunScript, PrimaryPath = typeof(ModdingOperationServiceTests).Assembly.Location, TimeLimit = limit }, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Contains("positive number of seconds", result.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

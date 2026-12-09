@@ -29,6 +29,7 @@ public sealed class ModdingOperationRequest
     public IReadOnlyList<string> InputPaths { get; init; } = [];
     public string OutputPath { get; init; } = string.Empty;
     public string CacheDirectory { get; init; } = string.Empty;
+    public string TimeLimit { get; init; } = string.Empty;
     public bool UseCodeMerge { get; init; }
     public bool UsePropertyMerge { get; init; }
     public bool UseSequentialMerge { get; init; }

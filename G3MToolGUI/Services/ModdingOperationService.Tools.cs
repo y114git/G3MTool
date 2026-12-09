@@ -50,11 +50,22 @@ public sealed partial class ModdingOperationService
     {
         var error = RequireFile(request.PrimaryPath, "Script") ?? string.Empty;
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
+        if (!TryParseTimeLimit(request.TimeLimit, out var timeout)) return ModdingOperationResult.Failure("The time limit must be a positive number of seconds.");
         LogService.SetOperation("Running script");
-        var result = await ScriptExecutionService.RunAsync(request.PrimaryPath, EmptyToNull(request.OriginalPath), EmptyToNull(request.OutputPath), request.InputPaths, _interaction, cancellationToken);
+        var result = await ScriptExecutionService.RunAsync(request.PrimaryPath, EmptyToNull(request.OriginalPath), EmptyToNull(request.OutputPath), request.InputPaths, new ScriptRunSettings(_interaction, timeout), cancellationToken);
         return result.Success
             ? new(true, "Script completed.", string.IsNullOrWhiteSpace(request.OutputPath) ? [] : [request.OutputPath])
             : ModdingOperationResult.Failure(result.Error ?? "Script execution failed.");
+    }
+
+    /// <summary>Reads the script time limit in seconds. An empty text means no limit; zero, negative or non-numeric text is rejected.</summary>
+    private static bool TryParseTimeLimit(string text, out TimeSpan? timeout)
+    {
+        timeout = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!int.TryParse(text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds) || seconds <= 0) return false;
+        timeout = TimeSpan.FromSeconds(seconds);
+        return true;
     }
 
     private static async Task<ModdingOperationResult> RunProgramAsync(ModdingOperationRequest request, CancellationToken cancellationToken)

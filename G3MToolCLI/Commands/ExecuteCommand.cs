@@ -62,19 +62,9 @@ public static class ExecuteCommand
         return command;
     }
 
-    // A path is a folder when it exists as one, ends with a separator, or has no extension (and is not an existing file).
-    private static bool IsFolderTarget(string path) =>
-        Directory.Exists(path) || path.EndsWith('/') || path.EndsWith(Path.DirectorySeparatorChar) || (!Path.HasExtension(path) && !File.Exists(path));
-
     private static async Task ExecuteScriptAsync(string script, string? dataPath, string? output, string[] args, TimeSpan? timeout)
     {
-        string? savePath = null;
-        string? exportDirectory = null;
-        if (!string.IsNullOrWhiteSpace(output))
-        {
-            if (IsFolderTarget(output)) exportDirectory = Path.GetFullPath(output);
-            else savePath = Path.GetFullPath(output);
-        }
+        var (savePath, exportDirectory) = ScriptOutputTarget.Resolve(output);
         var result = await ExecuteService.ExecuteScriptAsync(script, dataPath, savePath, args, new ScriptRunOptions(exportDirectory, timeout), Program.Cancellation);
         if (!result.Success)
         {
