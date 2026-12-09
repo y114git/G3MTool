@@ -191,17 +191,19 @@ public sealed partial class ModdingOperationService
     {
         var directory = Path.Combine(Path.GetTempPath(), "g3mtool-gui");
         Directory.CreateDirectory(directory);
-        var path = UniquePath(Path.Combine(directory, Path.GetFileName(inspectedPath) + ".info.txt"));
-        File.WriteAllText(path, text);
-        return path;
-    }
-
-    private static string UniquePath(string path)
-    {
-        var candidate = path;
-        for (var number = 2; File.Exists(candidate); number++)
-            candidate = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Path.GetFileNameWithoutExtension(path) + "_" + number + Path.GetExtension(path));
-        return candidate;
+        var name = Path.GetFileName(inspectedPath) + ".info";
+        for (var number = 1; ; number++)
+        {
+            var path = Path.Combine(directory, (number == 1 ? name : name + "_" + number) + ".txt");
+            try
+            {
+                // CreateNew claims the name, so a second window inspecting a file of the same name picks the next one
+                using var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));
+                writer.Write(text);
+                return path;
+            }
+            catch (IOException) when (File.Exists(path)) { }
+        }
     }
 
     // The original, cache and fallback choices come from the request; a batch passes each input and output of its own.
