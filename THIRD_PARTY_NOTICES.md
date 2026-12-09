@@ -41,7 +41,7 @@ If you redistribute a release archive, include:
 
 ### System.CommandLine
 
-- Version: `3.0.0`
+- Version: `3.0.1`
 - License: MIT
 - License text: `licenses/MIT.txt`
 
@@ -59,7 +59,7 @@ If you redistribute a release archive, include:
 
 ### Avalonia
 
-- Version: `12.1.6`
+- Version: `12.2.1`
 - Used by G3MTool GUI.
 - License: MIT
 - License text: `licenses/MIT.txt`
@@ -67,6 +67,13 @@ If you redistribute a release archive, include:
 ### SharpZipLib
 
 - Version: `1.4.2`
+- License: MIT
+- License text: `licenses/MIT.txt`
+
+### Newtonsoft.Json
+
+- Version: `13.0.4`
+- Comes with G3MLib, for scripts that read or write JSON with it.
 - License: MIT
 - License text: `licenses/MIT.txt`
 
