@@ -35,7 +35,9 @@ public static class DiffCommand
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
             var defaultOutputDir = Path.Combine(PlatformUtil.GetExecutableDirectory(), "diff");
             var outputDir = output?.FullName ?? defaultOutputDir;
+            // Two runs in the same second must not write the same report.
             var outputPath = Path.Combine(outputDir, "diff_" + timestamp + ".md");
+            for (var copy = 2; File.Exists(outputPath); copy++) outputPath = Path.Combine(outputDir, $"diff_{timestamp}_{copy}.md");
             if (!Program.JsonOutput)
             {
                 Console.WriteLine("Comparing files...");
