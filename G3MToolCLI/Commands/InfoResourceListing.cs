@@ -174,7 +174,7 @@ internal static class InfoResourceListing
             }
             var creationCode = r.CreationCodeId?.Name?.Content ?? "<none>";
             output.WriteLine($"  [{i}] {r.Name?.Content}  {r.Width}x{r.Height}  layers:{r.Layers?.Count ?? 0}  instances:{instanceCount}  speed:{r.Speed}  persistent:{r.Persistent}  creationCode:{creationCode}");
-            if (r.Layers == null)
+            if (r.Layers is not { Count: > 0 })
             {
                 continue;
             }

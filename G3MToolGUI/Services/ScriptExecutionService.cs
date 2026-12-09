@@ -67,7 +67,6 @@ public sealed class GuiScriptGlobals : ScriptGlobals
     public GuiScriptGlobals(GameMakerData? data, string filePath, string scriptPath, string? exportDirectory, string? inputDirectory)
         : base(data, filePath, scriptPath)
     {
-        ExePath = Path.GetDirectoryName(scriptPath) ?? Environment.CurrentDirectory;
         DataFilePath = data is null ? string.Empty : filePath;
         OutputDir = exportDirectory ?? string.Empty;
         InputDir = inputDirectory ?? string.Empty;

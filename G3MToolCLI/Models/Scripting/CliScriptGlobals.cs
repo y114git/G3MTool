@@ -10,7 +10,6 @@ internal sealed class CliScriptGlobals : ScriptGlobals
     public CliScriptGlobals(GameMakerData? data, string filePath, string scriptPath)
         : base(data, filePath, scriptPath)
     {
-        ExePath = Path.GetDirectoryName(scriptPath) ?? Environment.CurrentDirectory;
         MessageHandler = message => LogService.Log("[Script] " + message);
         WarningHandler = message => LogService.Log("[Script Warning] " + message);
     }
@@ -19,6 +18,7 @@ internal sealed class CliScriptGlobals : ScriptGlobals
 
     public override bool ScriptQuestion(string message)
     {
+        CancellationToken.ThrowIfCancellationRequested();
         LogService.Log("[Script Question] " + message);
         return true;
     }
@@ -42,15 +42,18 @@ internal sealed class CliScriptGlobals : ScriptGlobals
         LogService.Progress(value, (int)maximum);
     }
 
-    private static string Answer(string title, string label, string defaultValue)
+    // A script that loops until it gets a valid answer must still end on cancel or timeout.
+    private string Answer(string title, string label, string defaultValue)
     {
+        CancellationToken.ThrowIfCancellationRequested();
         LogService.Log($"[Script Input] {title}: {label} (default: {defaultValue})");
         return defaultValue;
     }
 
     // Scripts test for null when the user cancels a prompt.
-    private static string? Unavailable(string name)
+    private string? Unavailable(string name)
     {
+        CancellationToken.ThrowIfCancellationRequested();
         LogService.Log("[Script] " + name);
         return null;
     }

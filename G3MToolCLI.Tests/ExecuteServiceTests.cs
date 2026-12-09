@@ -7,6 +7,24 @@ namespace G3MToolCLI.Tests;
 public class ExecuteServiceTests
 {
     [Fact]
+    public async Task TimeoutEndsAScriptThatKeepsAskingForInput()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-input-loop-").FullName;
+        try
+        {
+            var script = Path.Combine(directory, "ask.csx");
+            await File.WriteAllTextAsync(script, "while (true) SimpleTextInput(\"t\", \"l\", \"\", false);", TestContext.Current.CancellationToken);
+
+            var result = await ExecuteService.ExecuteScriptAsync(script, null, null, [], new ScriptRunOptions(null, TimeSpan.FromSeconds(1)), TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+            Assert.False(result.Success);
+            Assert.Contains("timed out", result.Error, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task BundledScriptsRestorePopulatedRoomsAndPaths()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-resource-roundtrip-").FullName;
