@@ -90,10 +90,14 @@
               </StackPanel>
 
               <Expander Name="AdvancedExpander" Grid.Row="7" Grid.ColumnSpan="3" Header="Advanced" Padding="0,6,0,0">
-                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="145,*,Auto" RowSpacing="4" ColumnSpacing="10">
+                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="145,*,Auto" RowSpacing="4" ColumnSpacing="10">
                   <TextBlock Name="XDeltaPathLabel" Text="XDelta program" VerticalAlignment="Center" FontWeight="SemiBold" />
                   <TextBox Name="XDeltaPathBox" Grid.Column="1" PlaceholderText="Optional, replaces the bundled xdelta" />
                   <Button Name="XDeltaBrowseButton" Grid.Column="2" Click="BrowseXDelta">Browse</Button>
+
+                  <TextBlock Name="ReportPathLabel" Grid.Row="2" Text="Merge report" VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <TextBox Name="ReportPathBox" Grid.Row="2" Grid.Column="1" PlaceholderText="Used with detailed report. Default: next to the output" />
+                  <Button Name="ReportBrowseButton" Grid.Row="2" Grid.Column="2" Click="BrowseReport">Browse</Button>
 
                   <TextBlock Name="TimeLimitLabel" Grid.Row="1" Text="Script time limit" VerticalAlignment="Center" FontWeight="SemiBold" />
                   <TextBox Name="TimeLimitBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" PlaceholderText="Seconds, empty for no limit" />

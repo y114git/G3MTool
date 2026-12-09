@@ -91,6 +91,13 @@ public sealed partial class MainWindow
         XDeltaPathBox.Text = await PickFileAsync("Choose xdelta program") ?? XDeltaPathBox.Text;
     }
 
+    private void BrowseReport(object? sender, RoutedEventArgs e) => Observe(BrowseReportAsync());
+
+    private async Task BrowseReportAsync()
+    {
+        ReportPathBox.Text = await SavePathAsync("Choose merge report", "merge.md") ?? ReportPathBox.Text;
+    }
+
     private Task<string?> ShowScriptInputAsync(string title, string label, string value, bool multiline, bool question = false)
     {
         var dialog = new Window

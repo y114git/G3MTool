@@ -100,7 +100,8 @@ public sealed partial class MainWindow : Window, IDisposable
         OptionsLabel.IsVisible = InputOptionsPanel.IsVisible || MergeOptionsPanel.IsVisible;
         SetVisible(view.SupportsXDeltaPath, XDeltaPathLabel, XDeltaPathBox, XDeltaBrowseButton);
         SetVisible(view.SupportsTimeLimit, TimeLimitLabel, TimeLimitBox);
-        AdvancedExpander.IsVisible = view.SupportsXDeltaPath || view.SupportsTimeLimit;
+        SetVisible(view.SupportsReportPath, ReportPathLabel, ReportPathBox, ReportBrowseButton);
+        AdvancedExpander.IsVisible = view.SupportsXDeltaPath || view.SupportsTimeLimit || view.SupportsReportPath;
         UpdateStudioButtons();
         OperationCard.Opacity = 0.86;
         Dispatcher.UIThread.Post(() =>
@@ -195,6 +196,7 @@ public sealed partial class MainWindow : Window, IDisposable
             CacheDirectory = CachePathBox.Text?.Trim() ?? string.Empty,
             XDeltaPath = view.SupportsXDeltaPath ? XDeltaPathBox.Text?.Trim() ?? string.Empty : string.Empty,
             TimeLimit = view.SupportsTimeLimit ? TimeLimitBox.Text?.Trim() ?? string.Empty : string.Empty,
+            ReportPath = view.SupportsReportPath ? ReportPathBox.Text?.Trim() ?? string.Empty : string.Empty,
             UseCodeMerge = view.SupportsMergeOptions && CodeMergeCheck.IsChecked == true,
             UsePropertyMerge = view.SupportsMergeOptions && PropertiesMergeCheck.IsChecked == true,
             UseSequentialMerge = view.SupportsSequentialMerge && SequentialMergeCheck.IsChecked == true,
@@ -213,6 +215,7 @@ public sealed partial class MainWindow : Window, IDisposable
         AdditionalPathsBox.Text = string.Empty;
         OutputPathBox.Text = string.Empty;
         TimeLimitBox.Text = string.Empty;
+        ReportPathBox.Text = string.Empty;
         CodeMergeCheck.IsChecked = false;
         PropertiesMergeCheck.IsChecked = false;
         SequentialMergeCheck.IsChecked = false;

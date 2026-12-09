@@ -73,30 +73,16 @@ public sealed partial class ModdingOperationService
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
 
         LogService.SetOperation("Merging patches");
-        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "g3mtool-gui", Guid.NewGuid().ToString("N"));
-        List<string> inputs = [];
-        MergeResult result;
-        try
+        var result = await MergeInputsAsync(request.OriginalPath, request.InputPaths, new MergeOptions
         {
-            foreach (var input in request.InputPaths)
-                inputs.Add(Path.GetExtension(input).Equals(".csx", StringComparison.OrdinalIgnoreCase)
-                    ? await MaterializeInputAsync(request.OriginalPath, input, Path.Combine(temporaryDirectory, Guid.NewGuid().ToString("N")), cancellationToken)
-                    : input);
-            result = await MergeService.MergePatchesAsync(request.OriginalPath, inputs, new MergeOptions
-            {
-                OutputPath = EmptyToNull(request.OutputPath),
-                ApplyPath = EmptyToNull(request.PrimaryPath),
-                UseCodeMerge = request.UseCodeMerge,
-                UsePropertyMerge = request.UsePropertyMerge,
-                UseSequentialMerge = request.UseSequentialMerge,
-                ReportPath = request.FullReport ? ReportPath(request.OutputPath, request.PrimaryPath) : null,
-                CacheOptions = CacheOptions(request)
-            }, cancellationToken);
-        }
-        finally
-        {
-            DeleteDirectory(temporaryDirectory);
-        }
+            OutputPath = EmptyToNull(request.OutputPath),
+            ApplyPath = EmptyToNull(request.PrimaryPath),
+            UseCodeMerge = request.UseCodeMerge,
+            UsePropertyMerge = request.UsePropertyMerge,
+            UseSequentialMerge = request.UseSequentialMerge,
+            ReportPath = request.FullReport ? EmptyToNull(request.ReportPath) ?? ReportPath(request.OutputPath, request.PrimaryPath) : null,
+            CacheOptions = CacheOptions(request)
+        }, cancellationToken);
         if (!result.Success) return ModdingOperationResult.Failure(result.Error ?? "Patch merge failed.");
 
         List<string> outputs = [.. new[] { result.OutputPath, EmptyToNull(request.PrimaryPath) }.OfType<string>()];
@@ -104,6 +90,25 @@ public sealed partial class ModdingOperationService
             ? "Patches merged without conflicts."
             : $"Patches merged with {result.TotalConflicts} conflict(s); {result.AutoMerged} resolved automatically.";
         return new(true, summary, outputs);
+    }
+
+    // Script inputs become data files first; the merge itself is the library's.
+    private async Task<MergeResult> MergeInputsAsync(string originalPath, IReadOnlyList<string> inputPaths, MergeOptions options, CancellationToken cancellationToken)
+    {
+        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "g3mtool-gui", Guid.NewGuid().ToString("N"));
+        List<string> inputs = [];
+        try
+        {
+            foreach (var input in inputPaths)
+                inputs.Add(Path.GetExtension(input).Equals(".csx", StringComparison.OrdinalIgnoreCase)
+                    ? await MaterializeInputAsync(originalPath, input, Path.Combine(temporaryDirectory, Guid.NewGuid().ToString("N")), cancellationToken)
+                    : input);
+            return await MergeService.MergePatchesAsync(originalPath, inputs, options, cancellationToken);
+        }
+        finally
+        {
+            DeleteDirectory(temporaryDirectory);
+        }
     }
 
     private static async Task<ModdingOperationResult> CompareAsync(ModdingOperationRequest request, CancellationToken cancellationToken)

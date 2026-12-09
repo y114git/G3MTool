@@ -453,6 +453,33 @@ public sealed class ModdingOperationServiceTests
     }
 
     [Fact]
+    public async Task MergeWritesTheDetailedReportToTheChosenPath()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-report-path-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            CreateRoomData(original);
+            var first = Path.Combine(directory, "first.csx");
+            var second = Path.Combine(directory, "second.csx");
+            await File.WriteAllTextAsync(first, "Data.Rooms[1].Width = 123;", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(second, "Data.Rooms[1].Height = 456;", TestContext.Current.CancellationToken);
+            var chosen = Path.Combine(directory, "reports", "my-report.md");
+            Directory.CreateDirectory(Path.GetDirectoryName(chosen)!);
+            using ModdingOperationService service = new();
+            ModdingOperationRequest Merge(string report) => new() { Operation = ModdingOperation.MergePatches, OriginalPath = original, InputPaths = [first, second], OutputPath = Path.Combine(directory, "merged.g3mpatch"), FullReport = true, ReportPath = report };
+
+            Assert.True((await service.RunAsync(Merge(chosen), TestContext.Current.CancellationToken)).Success);
+            Assert.True(File.Exists(chosen));
+            Assert.False(File.Exists(Path.Combine(directory, "merged.merge.md")));
+
+            Assert.True((await service.RunAsync(Merge(string.Empty), TestContext.Current.CancellationToken)).Success);
+            Assert.True(File.Exists(Path.Combine(directory, "merged.merge.md")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task InspectPrintsTheCommandReportAndTheFullListingOnRequest()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-inspect-").FullName;

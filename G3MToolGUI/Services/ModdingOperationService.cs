@@ -30,6 +30,7 @@ public sealed class ModdingOperationRequest
     public string CacheDirectory { get; init; } = string.Empty;
     public string XDeltaPath { get; init; } = string.Empty;
     public string TimeLimit { get; init; } = string.Empty;
+    public string ReportPath { get; init; } = string.Empty;
     public bool UseCodeMerge { get; init; }
     public bool UsePropertyMerge { get; init; }
     public bool UseSequentialMerge { get; init; }

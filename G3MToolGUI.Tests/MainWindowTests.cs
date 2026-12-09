@@ -130,6 +130,12 @@ public sealed class MainWindowTests : IDisposable
                 Assert.Empty(Request().TimeLimit);
                 Control<TextBox>("TimeLimitBox").Text = "30";
                 Assert.Equal("30", Request().TimeLimit);
+                Select("Merge patches");
+                Assert.True(Control<TextBox>("ReportPathBox").IsVisible);
+                Control<TextBox>("ReportPathBox").Text = " report.md ";
+                Assert.Equal("report.md", Request().ReportPath);
+                Select("Compare files");
+                Assert.Empty(Request().ReportPath);
                 Select("Inspect a file");
                 Assert.True(Control<CheckBox>("FullListingCheck").IsVisible);
                 Control<CheckBox>("FullListingCheck").IsChecked = true;
