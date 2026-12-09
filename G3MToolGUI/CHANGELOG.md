@@ -6,7 +6,7 @@
 
 - An **Advanced** area with your own xdelta program, a time limit for scripts and where the detailed merge report is written.
 - **Run a script** can save exports to an output folder without writing the data file.
-- **Inspect a file** shows the same report as the `info` command. **Full resource listing** saves the whole listing to a text file next to the inspected file.
+- **Inspect a file** shows the same report as the `info` command. **Full resource listing** saves the whole listing to a text file in the temporary folder and shows its path.
 
 ### Changed
 
