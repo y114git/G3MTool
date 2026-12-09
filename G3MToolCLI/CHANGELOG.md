@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.10] - 2026-12-09
+
+### Changed
+
+- Updated to G3MLib 1.1.10: mods converted from xdelta keep their sounds in audio group files, merging many mods keeps the audio, events and code of every mod, and a file that is not a data file (a ZIP, a patch, an xdelta file, a program) is named in plain words with the file to pick instead.
+- UndertaleModTool scripts can load helper files with `#load`, use Newtonsoft.Json and run other scripts from their Scripts folder.
+
+### Fixed
+
+- Output redirected to a file or another program is written as UTF-8, so names with non-English letters arrive intact.
+- A message, warning or error no longer lands on the same line as the progress percentage.
+- `patch validate` on an xdelta file says plainly that it takes a `.g3mpatch`.
+- `diff` reports written in the same second get a number instead of overwriting each other.
+- A script that keeps asking for input stops at Ctrl+C or at its `--timeout`.
+- `patch batch apply` applies a `.zip` patch like a `.g3mpatch` instead of copying it as a data file.
+
 ## [1.3.9] - 2026-12-04
 
 ### Changed

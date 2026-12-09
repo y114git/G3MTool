@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.0.10] - 2026-12-09
+
+### Added
+
+- An **Advanced** area with your own xdelta program, a time limit for scripts and where the detailed merge report is written.
+- **Run a script** can save exports to an output folder without writing the data file.
+- **Inspect a file** shows the same report as the `info` command. **Full resource listing** saves the whole listing to a text file next to the inspected file.
+
+### Changed
+
+- Updated to G3MLib 1.1.10: mods converted from xdelta keep their sounds in audio group files, merging many mods keeps the audio, events and code of every mod, and a file that is not a data file (a ZIP, a patch, an xdelta file, a program) is named in plain words with the file to pick instead.
+- Batches run on the same service as the CLI: identical patch jobs are reused instead of applied twice, and outputs are named like the CLI's.
+
+### Fixed
+
+- A cancelled batch lists the files it finished.
+- A trailing comma in a merge set no longer fails the batch.
+- A relative merge report path is saved next to the merged output.
+- **Inspect a file** uses the cache folder for patches too.
+- An xdelta program chosen for one run is not used for the next run after the field is cleared.
+
 ## [1.0.9] - 2026-12-04
 
 ### Changed
