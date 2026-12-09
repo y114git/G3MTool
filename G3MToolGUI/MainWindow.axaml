@@ -79,6 +79,7 @@
                   <CheckBox Name="XDeltaFallbackCheck" Content="Use XDelta fallback" />
                   <CheckBox Name="CreateXDeltaCheck" Content="Create XDelta output" />
                   <CheckBox Name="ContinueOnErrorCheck" Content="Continue after errors" />
+                  <CheckBox Name="FullListingCheck" Content="Full resource listing" />
                 </WrapPanel>
                 <WrapPanel Name="MergeOptionsPanel" Orientation="Horizontal" ItemHeight="28" ItemWidth="205">
                   <CheckBox Name="CodeMergeCheck" Content="Merge GML code" />

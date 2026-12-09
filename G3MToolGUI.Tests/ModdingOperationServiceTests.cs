@@ -453,6 +453,51 @@ public sealed class ModdingOperationServiceTests
     }
 
     [Fact]
+    public async Task InspectPrintsTheCommandReportAndTheFullListingOnRequest()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-inspect-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            CreateRoomData(original);
+            using ModdingOperationService service = new();
+            List<string> log = [];
+            service.LogReceived += message => log.Add(message.Message);
+
+            var brief = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = original }, TestContext.Current.CancellationToken);
+            Assert.True(brief.Success, brief.Summary);
+            Assert.Contains(log, line => line.StartsWith("Rooms", StringComparison.Ordinal));
+            Assert.DoesNotContain("DETAILED RESOURCE LISTING", log);
+
+            log.Clear();
+            var full = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = original, FullListing = true }, TestContext.Current.CancellationToken);
+            Assert.True(full.Success, full.Summary);
+            Assert.Contains("DETAILED RESOURCE LISTING", log);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task XDeltaFilesAreInspectedButNotValidated()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-xdelta-info-").FullName;
+        try
+        {
+            var patch = Path.Combine(directory, "changes.bin");
+            await File.WriteAllBytesAsync(patch, [0xD6, 0xC3, 0xC4, 0, 0, 0, 0], TestContext.Current.CancellationToken);
+            using ModdingOperationService service = new();
+
+            var inspected = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = patch }, TestContext.Current.CancellationToken);
+            Assert.True(inspected.Success, inspected.Summary);
+
+            var validated = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.ValidatePatch, PrimaryPath = patch }, TestContext.Current.CancellationToken);
+            Assert.False(validated.Success);
+            Assert.Contains("is an XDelta patch", validated.Summary, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task ChosenXDeltaProgramReplacesTheBundledOneOnlyForThatRun()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-xdelta-path-").FullName;

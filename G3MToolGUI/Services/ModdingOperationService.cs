@@ -1,4 +1,3 @@
-using G3MLib.Modding.Caching;
 using G3MLib.Modding.Logging;
 
 namespace G3MToolGUI.Services;
@@ -38,6 +37,7 @@ public sealed class ModdingOperationRequest
     public bool CreateXDelta { get; init; }
     public bool ContinueOnError { get; init; }
     public bool FullReport { get; init; }
+    public bool FullListing { get; init; }
 }
 
 public sealed record ModdingOperationResult(bool Success, string Summary, IReadOnlyList<string> Outputs)

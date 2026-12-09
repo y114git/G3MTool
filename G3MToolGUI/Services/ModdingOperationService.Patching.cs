@@ -1,9 +1,9 @@
 using G3MLib.DataFile;
-using G3MLib.Modding.Caching;
 using G3MLib.Modding.Diffing;
 using G3MLib.Modding.Logging;
 using G3MLib.Modding.Merging;
-using G3MLib.Modding.Patching;
+using G3MToolCLI.Commands;
+using G3MToolCLI.Services.Execution;
 
 namespace G3MToolGUI.Services;
 
@@ -53,6 +53,8 @@ public sealed partial class ModdingOperationService
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
         if (!string.IsNullOrWhiteSpace(request.OriginalPath) && !File.Exists(request.OriginalPath))
             return ModdingOperationResult.Failure("Original data file was not found.");
+
+        if (XDeltaProcess.IsVcdiff(request.PrimaryPath)) return ModdingOperationResult.Failure(Path.GetFileName(request.PrimaryPath) + " is an XDelta patch. Validate checks .g3mpatch files only.");
 
         LogService.SetOperation("Validating patch");
         var result = await PatchService.ValidatePatchAsync(request.PrimaryPath, EmptyToNull(request.OriginalPath), CacheOptions(request), cancellationToken);
@@ -125,30 +127,43 @@ public sealed partial class ModdingOperationService
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
 
         LogService.SetOperation("Inspecting file");
+        using StringWriter text = new();
+        if (XDeltaProcess.IsVcdiff(request.PrimaryPath))
+        {
+            InfoPrinter.PrintXDelta(request.PrimaryPath, false, text);
+            LogOutput(text.ToString());
+            return new(true, "XDelta patch.", []);
+        }
         if (IsPatchExtension(Path.GetExtension(request.PrimaryPath)))
         {
-            var patch = await PatchService.ValidatePatchAsync(request.PrimaryPath, cacheOptions: CacheOptions(request), cancellationToken: cancellationToken);
-            if (!patch.Success) return ModdingOperationResult.Failure(patch.Error ?? "Patch inspection failed.");
-            var stats = patch.Manifest?.Statistics;
+            var patch = await PatchService.ValidatePatchAsync(request.PrimaryPath, null, null, cancellationToken);
+            if (!patch.Success || patch.Manifest is null) return ModdingOperationResult.Failure(patch.Error ?? "Patch inspection failed.");
+            InfoPrinter.PrintPatch(request.PrimaryPath, patch.Manifest, request.FullListing, false, text);
+            LogOutput(text.ToString());
+            var stats = patch.Manifest.Statistics;
             return new(true, stats is null ? "Patch is valid." : $"Patch: {stats.TotalChanged} changed, {stats.TotalNew} new, {stats.TotalDeleted} deleted.", []);
         }
 
-        var snapshot = G3MCacheService.TryReadDataInfoSnapshot(request.PrimaryPath, CacheOptions(request));
-        if (snapshot is null)
+        var cache = CacheOptions(request);
+        var snapshot = G3MCacheService.TryReadDataInfoSnapshot(request.PrimaryPath, cache);
+        if (snapshot is not null && !request.FullListing)
+        {
+            InfoPrinter.PrintSnapshot(snapshot, false, text);
+        }
+        else
         {
             using FileStream stream = new(request.PrimaryPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
             using var data = await GameMakerIO.ReadAsync(stream, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            snapshot = G3MCacheService.BuildInfoSnapshot(request.PrimaryPath, data);
+            InfoPrinter.PrintDataFile(request.PrimaryPath, data, request.FullListing, false, text);
+            snapshot ??= G3MCacheService.BuildInfoSnapshot(request.PrimaryPath, data);
             cancellationToken.ThrowIfCancellationRequested();
-            await G3MCacheService.WriteDataInfoCacheAsync(request.PrimaryPath, snapshot, CacheOptions(request));
+            if (!request.FullListing) await G3MCacheService.WriteDataInfoCacheAsync(request.PrimaryPath, snapshot, cache);
         }
-        LogService.Info($"Game: {snapshot.Game}");
-        LogService.Info($"Bytecode: {snapshot.BytecodeVersion}");
-        foreach ((var type, var count) in snapshot.ResourceCounts.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-            LogService.Info($"{type}: {count:N0}");
+        LogOutput(text.ToString());
         return new(true, $"{snapshot.Game} · bytecode {snapshot.BytecodeVersion} · {snapshot.ResourceCounts.Values.Sum():N0} resources.", []);
     }
+
     // The original, cache and fallback choices come from the request; a batch passes each input and output of its own.
     private async Task<ModdingOperationResult> CreatePatchFileAsync(ModdingOperationRequest request, string inputPath, string outputPath, CancellationToken cancellationToken)
     {

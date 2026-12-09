@@ -94,7 +94,8 @@ public sealed partial class MainWindow : Window, IDisposable
         CreateXDeltaCheck.IsVisible = view.SupportsXDeltaOutput;
         FullReportCheck.IsVisible = view.SupportsReport;
         ContinueOnErrorCheck.IsVisible = view.SupportsContinueOnError;
-        InputOptionsPanel.IsVisible = supportsBatch || view.SupportsXDeltaFallback || view.SupportsXDeltaOutput || view.SupportsContinueOnError;
+        FullListingCheck.IsVisible = view.SupportsFullListing;
+        InputOptionsPanel.IsVisible = supportsBatch || view.SupportsXDeltaFallback || view.SupportsXDeltaOutput || view.SupportsContinueOnError || view.SupportsFullListing;
         MergeOptionsPanel.IsVisible = view.SupportsMergeOptions || view.SupportsSequentialMerge || view.SupportsReport;
         OptionsLabel.IsVisible = InputOptionsPanel.IsVisible || MergeOptionsPanel.IsVisible;
         SetVisible(view.SupportsXDeltaPath, XDeltaPathLabel, XDeltaPathBox, XDeltaBrowseButton);
@@ -200,7 +201,8 @@ public sealed partial class MainWindow : Window, IDisposable
             IncludeXDeltaFallback = view.SupportsXDeltaFallback && XDeltaFallbackCheck.IsChecked == true,
             CreateXDelta = view.SupportsXDeltaOutput && CreateXDeltaCheck.IsChecked == true,
             FullReport = view.SupportsReport && FullReportCheck.IsChecked == true,
-            ContinueOnError = view.SupportsContinueOnError && ContinueOnErrorCheck.IsChecked == true
+            ContinueOnError = view.SupportsContinueOnError && ContinueOnErrorCheck.IsChecked == true,
+            FullListing = view.SupportsFullListing && FullListingCheck.IsChecked == true
         };
     }
 
@@ -218,6 +220,7 @@ public sealed partial class MainWindow : Window, IDisposable
         CreateXDeltaCheck.IsChecked = false;
         FullReportCheck.IsChecked = false;
         ContinueOnErrorCheck.IsChecked = false;
+        FullListingCheck.IsChecked = false;
     }
 
     private void OpenBoosty(object? sender, RoutedEventArgs e) => OpenLink("https://boosty.to/y114");

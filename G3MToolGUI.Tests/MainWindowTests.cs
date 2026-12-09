@@ -131,6 +131,12 @@ public sealed class MainWindowTests : IDisposable
                 Control<TextBox>("TimeLimitBox").Text = "30";
                 Assert.Equal("30", Request().TimeLimit);
                 Select("Inspect a file");
+                Assert.True(Control<CheckBox>("FullListingCheck").IsVisible);
+                Control<CheckBox>("FullListingCheck").IsChecked = true;
+                Assert.True(Request().FullListing);
+                Select("Compare files");
+                Assert.False(Request().FullListing);
+                Select("Inspect a file");
                 Assert.False(Control<Expander>("AdvancedExpander").IsVisible);
                 Assert.Empty(Request().XDeltaPath);
 
