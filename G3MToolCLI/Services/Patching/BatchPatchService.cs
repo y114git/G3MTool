@@ -3,8 +3,19 @@ using G3MToolCLI.Services.Execution;
 
 namespace G3MToolCLI.Services.Patching;
 
+/// <summary>
+/// What a batch needs from its host: how a script or xdelta input becomes a data file, how a merge runs, and which xdelta to start.
+/// The service is shared by the CLI and the GUI project (linked); each host answers these its own way.
+/// </summary>
+internal sealed record BatchHost(
+    Func<string, string, string, Task<string>> Materialize,
+    Func<string, List<string>, MergeOptions, CancellationToken, Task<MergeResult>> Merge,
+    Func<string> ResolveXDelta);
+
 internal sealed class BatchOptions
 {
+    public required BatchHost Host { get; init; }
+    public Action<int, int>? Progress { get; init; }
     public required string OriginalPath { get; init; }
     public string? OutDir { get; init; }
     public string? ApplyDir { get; init; }
@@ -143,6 +154,7 @@ internal static class BatchPatchService
 
             result.Items.Add(item);
             if (item.Success) result.Completed++; else result.Failed++;
+            options.Progress?.Invoke(result.Items.Count, jobs.Count);
             if (!item.Success && !options.ContinueOnError) break;
         }
         return result;
@@ -160,7 +172,7 @@ internal static class BatchPatchService
                 var result = await PatchService.ApplyPatchAsync(options.OriginalPath, job.Inputs[0], job.Outputs[0], options.XdeltaFallback, cancellationToken: options.CancellationToken);
                 return result.Success ? Succeeded(job, timer.Elapsed.TotalSeconds) : Failed(job, result.Error, timer.Elapsed.TotalSeconds);
             }
-            var materialized = await ScriptPatchInputService.MaterializeDataAsync(options.OriginalPath, job.Inputs[0], temporaryDirectory);
+            var materialized = await options.Host.Materialize(options.OriginalPath, job.Inputs[0], temporaryDirectory);
             options.CancellationToken.ThrowIfCancellationRequested();
             PatchInputService.CopyDataFile(materialized, job.Outputs[0]);
             return Succeeded(job, timer.Elapsed.TotalSeconds);
@@ -176,10 +188,10 @@ internal static class BatchPatchService
         try
         {
             Directory.CreateDirectory(temporaryDirectory);
-            var input = await ScriptPatchInputService.MaterializeDataAsync(options.OriginalPath, job.Inputs[0], temporaryDirectory);
+            var input = await options.Host.Materialize(options.OriginalPath, job.Inputs[0], temporaryDirectory);
             if (options.CreateXdelta)
             {
-                var xdelta = await XDeltaProcess.CreateAsync(EmbeddedXDeltaPathProvider.Resolve(), options.OriginalPath, input, job.Outputs[0], options.CancellationToken);
+                var xdelta = await XDeltaProcess.CreateAsync(options.Host.ResolveXDelta(), options.OriginalPath, input, job.Outputs[0], options.CancellationToken);
                 return xdelta.Success ? Succeeded(job, timer.Elapsed.TotalSeconds) : Failed(job, xdelta.Error, timer.Elapsed.TotalSeconds);
             }
             var patch = await PatchService.CreatePatchAsync(options.OriginalPath, input, job.Outputs[0], null, null, null, null, null, options.IncludeXdeltaFallback, options.CacheOptions, options.CancellationToken);
@@ -197,7 +209,7 @@ internal static class BatchPatchService
             var patchOutput = job.Outputs.FirstOrDefault(path => path.EndsWith(".g3mpatch", StringComparison.OrdinalIgnoreCase));
             var dataOutput = job.Outputs[0];
             var report = options.WriteReports ? job.Outputs[^1] : null;
-            var merge = await ScriptPatchInputService.MergeAsync(options.OriginalPath, [.. job.Inputs], new MergeOptions
+            var merge = await options.Host.Merge(options.OriginalPath, [.. job.Inputs], new MergeOptions
             {
                 OutputPath = patchOutput,
                 ApplyPath = dataOutput,

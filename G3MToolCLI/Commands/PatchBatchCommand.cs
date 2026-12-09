@@ -39,6 +39,7 @@ internal static class PatchBatchCommand
             var patches = parseResult.GetValue(patchesArg) ?? [];
             var result = await BatchPatchService.ApplyBatchAsync([.. patches.Select(p => p.FullName)], new BatchOptions
             {
+                Host = CliBatchHost.Create(),
                 OriginalPath = parseResult.GetRequiredValue(originalArg).FullName,
                 OutDir = parseResult.GetRequiredValue(outDirOption).FullName,
                 CacheOptions = G3MCacheOptions.FromDirectory(parseResult.GetValue(cacheOption)?.FullName),
@@ -85,6 +86,7 @@ internal static class PatchBatchCommand
             var modified = parseResult.GetValue(modifiedArg) ?? [];
             var result = await BatchPatchService.CreateBatchAsync([.. modified.Select(p => p.FullName)], new BatchOptions
             {
+                Host = CliBatchHost.Create(),
                 OriginalPath = parseResult.GetRequiredValue(originalArg).FullName,
                 OutDir = parseResult.GetRequiredValue(outDirOption).FullName,
                 CacheOptions = G3MCacheOptions.FromDirectory(parseResult.GetValue(cacheOption)?.FullName),
@@ -127,6 +129,7 @@ internal static class PatchBatchCommand
         {
             var result = await BatchPatchService.MergeBatchAsync(parseResult.GetValue(setsArg) ?? [], new BatchOptions
             {
+                Host = CliBatchHost.Create(),
                 OriginalPath = parseResult.GetRequiredValue(originalArg).FullName,
                 OutDir = parseResult.GetValue(outOption)?.FullName,
                 ApplyDir = parseResult.GetValue(applyOption)?.FullName,

@@ -382,6 +382,7 @@ public sealed class CliProcessTests
             await cancellation.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => G3MToolCLI.Services.Patching.BatchPatchService.ApplyBatchAsync([patch], new Services.Patching.BatchOptions
             {
+                Host = Services.Patching.CliBatchHost.Create(),
                 OriginalPath = original,
                 OutDir = outputs,
                 CancellationToken = cancellation.Token
@@ -406,6 +407,7 @@ public sealed class CliProcessTests
             await cancellation.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => G3MToolCLI.Services.Patching.BatchPatchService.CreateBatchAsync([modified], new Services.Patching.BatchOptions
             {
+                Host = Services.Patching.CliBatchHost.Create(),
                 OriginalPath = original,
                 OutDir = outputs,
                 CancellationToken = cancellation.Token

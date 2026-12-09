@@ -730,6 +730,10 @@ public sealed class ModdingOperationServiceTests
             ModifyData(original, first, data => data.Rooms[1].Width = 123);
             ModifyData(original, second, data => data.Rooms[1].Width = 456);
             using ModdingOperationService service = new();
+            foreach (var name in new[] { "first", "second" })
+                Assert.True((await service.RunAsync(CreateRequest(original, Path.Combine(directory, name + ".win"), Path.Combine(directory, name + ".g3mpatch")), TestContext.Current.CancellationToken)).Success);
+            first = Path.Combine(directory, "first.g3mpatch");
+            second = Path.Combine(directory, "second.g3mpatch");
             var completed = 0;
             service.ProgressChanged += progress => { if (progress.IsComplete) Interlocked.Increment(ref completed); };
 
@@ -749,6 +753,32 @@ public sealed class ModdingOperationServiceTests
 
             Assert.True(batch.Success, batch.Summary);
             Assert.Equal(2 * perPatch + 1, completed);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task BatchApplyReusesTheResultOfIdenticalPatches()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-batch-reuse-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            var modified = Path.Combine(directory, "modified.win");
+            var patch = Path.Combine(directory, "change.g3mpatch");
+            var copy = Path.Combine(directory, "change-copy.g3mpatch");
+            CreateRoomData(original);
+            ModifyData(original, modified, data => data.Rooms[1].Width = 123);
+            using ModdingOperationService service = new();
+            Assert.True((await service.RunAsync(CreateRequest(original, modified, patch), TestContext.Current.CancellationToken)).Success);
+            File.Copy(patch, copy);
+
+            var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.BatchApply, OriginalPath = original, InputPaths = [patch, copy], OutputPath = Path.Combine(directory, "out") }, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, result.Summary);
+            Assert.Contains("1 reused", result.Summary, StringComparison.Ordinal);
+            Assert.Equal(2, result.Outputs.Count);
+            Assert.Equal(await File.ReadAllBytesAsync(result.Outputs[0], TestContext.Current.CancellationToken), await File.ReadAllBytesAsync(result.Outputs[1], TestContext.Current.CancellationToken));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
