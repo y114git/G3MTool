@@ -200,7 +200,7 @@ public sealed partial class ModdingOperationService
     {
         var candidate = path;
         for (var number = 2; File.Exists(candidate); number++)
-            candidate = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "_" + number + Path.GetExtension(path));
+            candidate = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Path.GetFileNameWithoutExtension(path) + "_" + number + Path.GetExtension(path));
         return candidate;
     }
 
