@@ -25,7 +25,7 @@ internal static class PatchApplyCommand
             var data = parseResult.GetRequiredValue(dataArg);
             var patch = parseResult.GetRequiredValue(patchArg);
             var outputPath = parseResult.GetValue(outputArg)?.FullName ?? Path.Combine(PlatformUtil.GetExecutableDirectory(), Path.GetFileName(data.FullName));
-            if (ScriptPatchInputService.IsXDelta(patch.FullName) || Path.GetExtension(patch.FullName).Equals(".csx", StringComparison.OrdinalIgnoreCase))
+            if (PatchInputService.IsXDelta(patch.FullName) || Path.GetExtension(patch.FullName).Equals(".csx", StringComparison.OrdinalIgnoreCase))
             {
                 await ApplyConvertedInputAsync(data, patch, outputPath);
                 return;
@@ -44,7 +44,7 @@ internal static class PatchApplyCommand
             var materialized = await ScriptPatchInputService.MaterializeDataAsync(data.FullName, patch.FullName, temporaryDirectory);
             Program.Cancellation.ThrowIfCancellationRequested();
             PatchInputService.CopyDataFile(materialized, outputPath);
-            PatchCommand.WriteSuccessJsonOrText("patch apply", outputPath, new { inputKind = ScriptPatchInputService.IsXDelta(patch.FullName) ? "xdelta" : "csx", data = data.FullName, patch = patch.FullName });
+            PatchCommand.WriteSuccessJsonOrText("patch apply", outputPath, new { inputKind = PatchInputService.IsXDelta(patch.FullName) ? "xdelta" : "csx", data = data.FullName, patch = patch.FullName });
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

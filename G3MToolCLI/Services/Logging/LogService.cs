@@ -19,8 +19,6 @@ public static class LogService
 
     public static bool Suppress { get; set; }
 
-    public static bool FileLoggingEnabled => _fileWriter != null;
-
     public static void SetOperation(string operation)
     {
         _currentOperation = operation;
@@ -116,16 +114,6 @@ public static class LogService
                 Console.Out.Flush();
                 _progressLineOpen = true;
             }
-        }
-    }
-
-    public static void ProgressRange(int current, int total, int rangeStart, int rangeEnd)
-    {
-        if (total > 0 && !Suppress)
-        {
-            var clampedStart = Math.Clamp(rangeStart, 0, 100);
-            var span = Math.Clamp(rangeEnd, clampedStart, 100) - clampedStart;
-            Progress(clampedStart + (int)Math.Round(current * span / (double)total), 100);
         }
     }
 

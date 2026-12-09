@@ -28,7 +28,7 @@ public sealed partial class ModdingOperationService
         Directory.CreateDirectory(temporaryDirectory);
         try
         {
-            if (IsXDelta(request.PrimaryPath) || Path.GetExtension(request.PrimaryPath).Equals(".csx", StringComparison.OrdinalIgnoreCase))
+            if (PatchInputService.IsXDelta(request.PrimaryPath) || Path.GetExtension(request.PrimaryPath).Equals(".csx", StringComparison.OrdinalIgnoreCase))
             {
                 var materialized = await MaterializeInputAsync(request.OriginalPath, request.PrimaryPath, temporaryDirectory, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -196,8 +196,5 @@ public sealed partial class ModdingOperationService
             : $"Patch created: {statistics.TotalChanged} changed, {statistics.TotalNew} new, {statistics.TotalDeleted} deleted.";
     }
 
-
     private static bool IsPatchExtension(string extension) => extension.Equals(".g3mpatch", StringComparison.OrdinalIgnoreCase) || extension.Equals(".zip", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsXDelta(string path) => Path.GetExtension(path).Equals(".xdelta", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".vcdiff", StringComparison.OrdinalIgnoreCase);
 }

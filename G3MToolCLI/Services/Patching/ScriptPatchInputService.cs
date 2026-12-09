@@ -35,8 +35,6 @@ public static class ScriptPatchInputService
         }
     }
 
-    public static bool IsXDelta(string path) => PatchInputService.IsXDelta(path);
-
     public static Task<string> MaterializeDataAsync(string originalPath, string inputPath, string tempDir)
     {
         return Path.GetExtension(inputPath).Equals(".csx", StringComparison.OrdinalIgnoreCase)

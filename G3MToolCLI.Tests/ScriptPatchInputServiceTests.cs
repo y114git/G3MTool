@@ -1,4 +1,5 @@
 using G3MLib.DataFile;
+using G3MLib.Modding.Patching;
 using G3MToolCLI.Services.Patching;
 
 namespace G3MToolCLI.Tests;
@@ -49,7 +50,7 @@ public sealed class ScriptPatchInputServiceTests
             }
             await File.WriteAllTextAsync(unsupportedPath, "input", TestContext.Current.CancellationToken);
 
-            Assert.False(ScriptPatchInputService.IsXDelta(unsupportedPath));
+            Assert.False(PatchInputService.IsXDelta(unsupportedPath));
             await Assert.ThrowsAsync<NotSupportedException>(() => ScriptPatchInputService.MaterializeDataAsync(sourcePath, unsupportedPath, Path.Combine(directory, "output")));
             Assert.Empty(Directory.GetFiles(Path.Combine(directory, "output")));
         }
