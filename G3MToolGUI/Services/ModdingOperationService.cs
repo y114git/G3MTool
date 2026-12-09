@@ -64,20 +64,6 @@ public sealed partial class ModdingOperationService : IDisposable
         EmbeddedXDeltaPathProvider.Override = EmptyToNull(request.XDeltaPath);
         try
         {
-            return await ExecuteAsync(request, cancellationToken);
-        }
-        finally
-        {
-            EmbeddedXDeltaPathProvider.Override = null;
-            LogService.ProgressComplete();
-        }
-    }
-
-    /// <summary>Runs one operation inside the caller's logging scope. Batches call it per item, so progress and the log stay in one scope.</summary>
-    private async Task<ModdingOperationResult> ExecuteAsync(ModdingOperationRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
             if (request.Operation is not (ModdingOperation.Inspect or ModdingOperation.ValidatePatch or ModdingOperation.Compare or ModdingOperation.RunProgram))
                 EmbeddedXDeltaPathProvider.TryConfigure();
             return request.Operation switch
@@ -108,6 +94,11 @@ public sealed partial class ModdingOperationService : IDisposable
         {
             LogService.Error(exception.Message);
             return ModdingOperationResult.Failure(exception.Message);
+        }
+        finally
+        {
+            EmbeddedXDeltaPathProvider.Override = null;
+            LogService.ProgressComplete();
         }
     }
 
