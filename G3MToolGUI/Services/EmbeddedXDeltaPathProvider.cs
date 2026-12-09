@@ -26,7 +26,12 @@ internal static class EmbeddedXDeltaPathProvider
     {
         if (XDeltaService.DefaultExecutablePath is { Length: > 0 } current && current != s_configured) return;
         try { XDeltaService.DefaultExecutablePath = s_configured = Override is { Length: > 0 } chosen ? chosen : GetPath(); }
-        catch (InvalidOperationException exception) { LogService.Warning(exception.Message); }
+        catch (InvalidOperationException exception)
+        {
+            // No xdelta to use: the previous run's choice must not stay configured.
+            XDeltaService.DefaultExecutablePath = s_configured = null;
+            LogService.Warning(exception.Message);
+        }
     }
 
     private static string Extract()

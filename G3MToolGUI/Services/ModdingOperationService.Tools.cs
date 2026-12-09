@@ -43,7 +43,8 @@ public sealed partial class ModdingOperationService
 
     private static void LogOutput(string text)
     {
-        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) LogService.Info(line);
+        // TrimEnd only: the indentation of a report line carries its structure.
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries)) if (line.TrimEnd() is { Length: > 0 } trimmed) LogService.Info(trimmed);
     }
 
     private async Task<ModdingOperationResult> RunScriptAsync(ModdingOperationRequest request, CancellationToken cancellationToken)

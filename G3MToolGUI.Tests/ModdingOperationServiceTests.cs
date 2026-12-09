@@ -493,13 +493,24 @@ public sealed class ModdingOperationServiceTests
 
             var brief = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = original }, TestContext.Current.CancellationToken);
             Assert.True(brief.Success, brief.Summary);
-            Assert.Contains(log, line => line.StartsWith("Rooms", StringComparison.Ordinal));
-            Assert.DoesNotContain("DETAILED RESOURCE LISTING", log);
+            Assert.Contains(log, line => line.TrimStart().StartsWith("Rooms", StringComparison.Ordinal));
+            Assert.Empty(brief.Outputs);
+
+            var modified = Path.Combine(directory, "modified.win");
+            var patch = Path.Combine(directory, "change.g3mpatch");
+            ModifyData(original, modified, data => data.Rooms[1].Width = 5);
+            Assert.True((await service.RunAsync(CreateRequest(original, modified, patch), TestContext.Current.CancellationToken)).Success);
+            log.Clear();
+            Assert.True((await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = patch }, TestContext.Current.CancellationToken)).Success);
+            Assert.Contains(log, line => line.StartsWith("  Changed:", StringComparison.Ordinal)); // indentation is kept
 
             log.Clear();
             var full = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = original, FullListing = true }, TestContext.Current.CancellationToken);
             Assert.True(full.Success, full.Summary);
-            Assert.Contains("DETAILED RESOURCE LISTING", log);
+            var listing = Assert.Single(full.Outputs);
+            Assert.Contains("DETAILED RESOURCE LISTING", await File.ReadAllTextAsync(listing, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            Assert.DoesNotContain("DETAILED RESOURCE LISTING", log);
+            Assert.Contains(log, line => line.Contains(listing, StringComparison.Ordinal));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
@@ -781,6 +792,86 @@ public sealed class ModdingOperationServiceTests
             Assert.Equal(await File.ReadAllBytesAsync(result.Outputs[0], TestContext.Current.CancellationToken), await File.ReadAllBytesAsync(result.Outputs[1], TestContext.Current.CancellationToken));
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task BatchApplyTreatsAZipPatchLikeAG3MPatch()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-batch-zip-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            var modified = Path.Combine(directory, "modified.win");
+            var patch = Path.Combine(directory, "change.g3mpatch");
+            var zip = Path.Combine(directory, "change.zip");
+            CreateRoomData(original);
+            ModifyData(original, modified, data => data.Rooms[1].Width = 123);
+            using ModdingOperationService service = new();
+            Assert.True((await service.RunAsync(CreateRequest(original, modified, patch), TestContext.Current.CancellationToken)).Success);
+            File.Copy(patch, zip);
+
+            var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.BatchApply, OriginalPath = original, InputPaths = [patch, zip], OutputPath = Path.Combine(directory, "out") }, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, result.Summary);
+            Assert.Contains("1 reused", result.Summary, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task BatchMergeIgnoresATrailingCommaInASet()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-merge-comma-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            CreateRoomData(original);
+            var first = Path.Combine(directory, "first.csx");
+            var second = Path.Combine(directory, "second.csx");
+            await File.WriteAllTextAsync(first, "Data.Rooms[1].Width = 123;", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(second, "Data.Rooms[1].Height = 456;", TestContext.Current.CancellationToken);
+            using ModdingOperationService service = new();
+
+            var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.BatchMerge, OriginalPath = original, InputPaths = [first + ", " + second + ",", " "], PrimaryPath = Path.Combine(directory, "data") }, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, result.Summary);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task ARelativeMergeReportPathIsReadAgainstTheOutputFolder()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-report-relative-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            CreateRoomData(original);
+            var first = Path.Combine(directory, "first.csx");
+            var second = Path.Combine(directory, "second.csx");
+            await File.WriteAllTextAsync(first, "Data.Rooms[1].Width = 123;", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(second, "Data.Rooms[1].Height = 456;", TestContext.Current.CancellationToken);
+            var outputs = Path.Combine(directory, "outputs");
+            Directory.CreateDirectory(outputs);
+            using ModdingOperationService service = new();
+
+            var result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.MergePatches, OriginalPath = original, InputPaths = [first, second], OutputPath = Path.Combine(outputs, "merged.g3mpatch"), FullReport = true, ReportPath = "notes.md" }, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, result.Summary);
+            Assert.True(File.Exists(Path.Combine(outputs, "notes.md")));
+            Assert.False(File.Exists(Path.Combine(Environment.CurrentDirectory, "notes.md")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task AChosenXDeltaProgramDoesNotOutliveItsRun()
+    {
+        using ModdingOperationService service = new();
+        await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.RunXDelta, InputPaths = ["--help"], XDeltaPath = "missing-xdelta.exe" }, TestContext.Current.CancellationToken);
+
+        var provider = typeof(ModdingOperationService).Assembly.GetType("G3MToolGUI.Services.EmbeddedXDeltaPathProvider", throwOnError: true)!;
+        Assert.Null(provider.GetProperty("Override")!.GetValue(null));
     }
 
     [Fact]

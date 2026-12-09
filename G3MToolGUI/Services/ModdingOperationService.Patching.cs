@@ -79,7 +79,7 @@ public sealed partial class ModdingOperationService
             UseCodeMerge = request.UseCodeMerge,
             UsePropertyMerge = request.UsePropertyMerge,
             UseSequentialMerge = request.UseSequentialMerge,
-            ReportPath = request.FullReport ? EmptyToNull(request.ReportPath) ?? ReportPath(request.OutputPath, request.PrimaryPath) : null,
+            ReportPath = request.FullReport ? ChosenReportPath(request) ?? ReportPath(request.OutputPath, request.PrimaryPath) : null,
             CacheOptions = CacheOptions(request)
         }, cancellationToken);
         if (!result.Success) return ModdingOperationResult.Failure(result.Error ?? "Patch merge failed.");
@@ -89,6 +89,15 @@ public sealed partial class ModdingOperationService
             ? "Patches merged without conflicts."
             : $"Patches merged with {result.TotalConflicts} conflict(s); {result.AutoMerged} resolved automatically.";
         return new(true, summary, outputs);
+    }
+
+    // A relative report path is read against the folder of the merge output, not the working directory.
+    private static string? ChosenReportPath(ModdingOperationRequest request)
+    {
+        var chosen = EmptyToNull(request.ReportPath);
+        if (chosen is null || Path.IsPathRooted(chosen)) return chosen;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(EmptyToNull(request.OutputPath) ?? EmptyToNull(request.PrimaryPath) ?? chosen));
+        return folder is null ? chosen : Path.Combine(folder, chosen);
     }
 
     // Script inputs become data files first; the merge itself is the library's.
@@ -132,40 +141,68 @@ public sealed partial class ModdingOperationService
 
         LogService.SetOperation("Inspecting file");
         using StringWriter text = new();
+        using StringWriter listing = new();
+        var cache = CacheOptions(request);
+        string summary;
         if (XDeltaProcess.IsVcdiff(request.PrimaryPath))
         {
             InfoPrinter.PrintXDelta(request.PrimaryPath, false, text);
-            LogOutput(text.ToString());
-            return new(true, "XDelta patch.", []);
+            summary = "XDelta patch.";
         }
-        if (IsPatchExtension(Path.GetExtension(request.PrimaryPath)))
+        else if (IsPatchExtension(Path.GetExtension(request.PrimaryPath)))
         {
-            var patch = await PatchService.ValidatePatchAsync(request.PrimaryPath, null, null, cancellationToken);
+            var patch = await PatchService.ValidatePatchAsync(request.PrimaryPath, null, cache, cancellationToken);
             if (!patch.Success || patch.Manifest is null) return ModdingOperationResult.Failure(patch.Error ?? "Patch inspection failed.");
-            InfoPrinter.PrintPatch(request.PrimaryPath, patch.Manifest, request.FullListing, false, text);
-            LogOutput(text.ToString());
+            InfoPrinter.PrintPatch(request.PrimaryPath, patch.Manifest, false, false, text);
+            if (request.FullListing) InfoPrinter.PrintPatch(request.PrimaryPath, patch.Manifest, true, false, listing);
             var stats = patch.Manifest.Statistics;
-            return new(true, stats is null ? "Patch is valid." : $"Patch: {stats.TotalChanged} changed, {stats.TotalNew} new, {stats.TotalDeleted} deleted.", []);
-        }
-
-        var cache = CacheOptions(request);
-        var snapshot = G3MCacheService.TryReadDataInfoSnapshot(request.PrimaryPath, cache);
-        if (snapshot is not null && !request.FullListing)
-        {
-            InfoPrinter.PrintSnapshot(snapshot, false, text);
+            summary = stats is null ? "Patch is valid." : $"Patch: {stats.TotalChanged} changed, {stats.TotalNew} new, {stats.TotalDeleted} deleted.";
         }
         else
         {
-            using FileStream stream = new(request.PrimaryPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
-            using var data = await GameMakerIO.ReadAsync(stream, cancellationToken: cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            InfoPrinter.PrintDataFile(request.PrimaryPath, data, request.FullListing, false, text);
-            snapshot ??= G3MCacheService.BuildInfoSnapshot(request.PrimaryPath, data);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!request.FullListing) await G3MCacheService.WriteDataInfoCacheAsync(request.PrimaryPath, snapshot, cache);
+            var snapshot = G3MCacheService.TryReadDataInfoSnapshot(request.PrimaryPath, cache);
+            if (snapshot is not null && !request.FullListing)
+            {
+                InfoPrinter.PrintSnapshot(snapshot, false, text);
+            }
+            else
+            {
+                using FileStream stream = new(request.PrimaryPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
+                using var data = await GameMakerIO.ReadAsync(stream, cancellationToken: cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                InfoPrinter.PrintDataFile(request.PrimaryPath, data, false, false, text);
+                if (request.FullListing) InfoPrinter.PrintDataFile(request.PrimaryPath, data, true, false, listing);
+                snapshot ??= G3MCacheService.BuildInfoSnapshot(request.PrimaryPath, data);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!request.FullListing) await G3MCacheService.WriteDataInfoCacheAsync(request.PrimaryPath, snapshot, cache);
+            }
+            summary = $"{snapshot.Game} · bytecode {snapshot.BytecodeVersion} · {snapshot.ResourceCounts.Values.Sum():N0} resources.";
         }
         LogOutput(text.ToString());
-        return new(true, $"{snapshot.Game} · bytecode {snapshot.BytecodeVersion} · {snapshot.ResourceCounts.Values.Sum():N0} resources.", []);
+        if (!request.FullListing || listing.GetStringBuilder().Length == 0) return new(true, summary, []);
+        // The full listing runs to thousands of lines: it goes to a file, and the log gets its path.
+        var listingPath = SaveListing(request.PrimaryPath, listing.ToString());
+        LogService.Info("Full resource listing: " + listingPath);
+        return new(true, summary, [listingPath]);
+    }
+
+    // Next to the inspected file, or in the temporary folder when that folder cannot be written.
+    private static string SaveListing(string inspectedPath, string text)
+    {
+        var path = inspectedPath + ".info.txt";
+        try
+        {
+            File.WriteAllText(path, text);
+            return path;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "g3mtool-gui");
+            Directory.CreateDirectory(directory);
+            path = Path.Combine(directory, Path.GetFileName(inspectedPath) + ".info.txt");
+            File.WriteAllText(path, text);
+            return path;
+        }
     }
 
     // The original, cache and fallback choices come from the request; a batch passes each input and output of its own.

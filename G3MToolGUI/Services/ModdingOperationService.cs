@@ -68,6 +68,7 @@ public sealed partial class ModdingOperationService : IDisposable
         }
         finally
         {
+            EmbeddedXDeltaPathProvider.Override = null;
             LogService.ProgressComplete();
         }
     }
