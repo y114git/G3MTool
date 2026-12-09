@@ -448,6 +448,7 @@ public sealed class CliProcessTests
 
             Assert.True(result.Cancelled);
             Assert.Empty(result.Items);
+            Assert.Equal(1, result.Total);
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

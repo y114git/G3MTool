@@ -64,7 +64,7 @@ internal static class BatchPatchService
     {
         var outputDirectory = RequireOutputDirectory(options);
         var inputs = NormalizeFiles(patchPaths, "patch");
-        return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, $"{Name(options.OriginalPath)}_{Name(input)}{Extension(options.OriginalPath)}"), "apply", [options.XdeltaFallback], options.CancellationToken), options, ApplyAsync);
+        return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, $"{Name(options.OriginalPath)}_{Name(input)}{Extension(options.OriginalPath)}"), "apply", [options.XdeltaFallback], options.CancellationToken), inputs.Count, options, ApplyAsync);
     }
 
     public static Task<BatchResult> CreateBatchAsync(IReadOnlyList<string> modifiedPaths, BatchOptions options)
@@ -72,7 +72,7 @@ internal static class BatchPatchService
         var outputDirectory = RequireOutputDirectory(options);
         var inputs = NormalizeFiles(modifiedPaths, "modified");
         var extension = options.CreateXdelta ? ".xdelta" : ".g3mpatch";
-        return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, Name(input) + extension), "create", [options.CreateXdelta, options.IncludeXdeltaFallback], options.CancellationToken), options, CreateAsync);
+        return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, Name(input) + extension), "create", [options.CreateXdelta, options.IncludeXdeltaFallback], options.CancellationToken), inputs.Count, options, CreateAsync);
     }
 
     public static async Task<BatchResult> MergeBatchAsync(IReadOnlyList<string> setSpecs, BatchOptions options)
@@ -133,11 +133,11 @@ internal static class BatchPatchService
         return jobs;
     }
 
-    private static async Task<BatchResult> RunAsync(Task<List<Job>> jobsTask, BatchOptions options, Func<Job, BatchOptions, Task<BatchItemResult>> execute)
+    private static async Task<BatchResult> RunAsync(Task<List<Job>> jobsTask, int total, BatchOptions options, Func<Job, BatchOptions, Task<BatchItemResult>> execute)
     {
         List<Job> jobs;
         try { jobs = await jobsTask; }
-        catch (OperationCanceledException) when (options.ReturnOnCancel) { return new BatchResult { Cancelled = true }; }
+        catch (OperationCanceledException) when (options.ReturnOnCancel) { return new BatchResult { Cancelled = true, Total = total }; }
         return await RunAsync(jobs, options, execute);
     }
 
