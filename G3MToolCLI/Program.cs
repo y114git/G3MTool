@@ -29,6 +29,7 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        UseUtf8ForRedirectedOutput();
         GameSpecificResolver.BaseDirectory = PlatformUtil.GetExecutableDirectory();
         ModdingMetadata.ToolName = "G3MTool";
         ModdingMetadata.ToolVersion = AppVersionService.Version;
@@ -82,6 +83,27 @@ internal static class Program
         }
         return exitCode;
     }
+
+    // Names in data files are often not ASCII, and a reader of the pipe such as G3M decodes UTF-8. The console code page
+    // would turn them into question marks. Only the writers change, so the code page of the user's console stays as it is.
+    private static void UseUtf8ForRedirectedOutput()
+    {
+        UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false);
+        if (Console.IsOutputRedirected)
+        {
+            s_redirectedOut = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true };
+            Console.SetOut(TextWriter.Synchronized(s_redirectedOut));
+        }
+        if (Console.IsErrorRedirected)
+        {
+            s_redirectedError = new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true };
+            Console.SetError(TextWriter.Synchronized(s_redirectedError));
+        }
+    }
+
+    // Held for the whole process; the runtime flushes and closes the standard streams on exit.
+    private static StreamWriter? s_redirectedOut;
+    private static StreamWriter? s_redirectedError;
 
     private static async Task<int> RunInteractiveMode(RootCommand rootCommand, Option<bool> verboseOption, Option<string?> logOption, Option<bool> jsonOption, Option<string?> xdeltaPathOption)
     {
