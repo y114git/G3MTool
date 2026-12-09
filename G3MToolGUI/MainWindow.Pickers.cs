@@ -84,6 +84,13 @@ public sealed partial class MainWindow
         CachePathBox.Text = await PickFolderAsync("Choose cache directory") ?? CachePathBox.Text;
     }
 
+    private void BrowseXDelta(object? sender, RoutedEventArgs e) => Observe(BrowseXDeltaAsync());
+
+    private async Task BrowseXDeltaAsync()
+    {
+        XDeltaPathBox.Text = await PickFileAsync("Choose xdelta program") ?? XDeltaPathBox.Text;
+    }
+
     private Task<string?> ShowScriptInputAsync(string title, string label, string value, bool multiline, bool question = false)
     {
         var dialog = new Window

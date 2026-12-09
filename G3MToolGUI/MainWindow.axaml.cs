@@ -97,6 +97,9 @@ public sealed partial class MainWindow : Window, IDisposable
         InputOptionsPanel.IsVisible = supportsBatch || view.SupportsXDeltaFallback || view.SupportsXDeltaOutput || view.SupportsContinueOnError;
         MergeOptionsPanel.IsVisible = view.SupportsMergeOptions || view.SupportsSequentialMerge || view.SupportsReport;
         OptionsLabel.IsVisible = InputOptionsPanel.IsVisible || MergeOptionsPanel.IsVisible;
+        SetVisible(view.SupportsXDeltaPath, XDeltaPathLabel, XDeltaPathBox, XDeltaBrowseButton);
+        SetVisible(view.SupportsTimeLimit, TimeLimitLabel, TimeLimitBox);
+        AdvancedExpander.IsVisible = view.SupportsXDeltaPath || view.SupportsTimeLimit;
         UpdateStudioButtons();
         OperationCard.Opacity = 0.86;
         Dispatcher.UIThread.Post(() =>
@@ -173,6 +176,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (_isRunning) return;
         ResetOperationFields();
         CachePathBox.Text = string.Empty;
+        XDeltaPathBox.Text = string.Empty;
         BatchModeCheck.IsChecked = false;
         ConfigureOperation();
     }
@@ -188,6 +192,8 @@ public sealed partial class MainWindow : Window, IDisposable
             InputPaths = view.HasAdditional ? ReadLines(AdditionalPathsBox.Text) : [],
             OutputPath = view.HasOutput ? OutputPathBox.Text?.Trim() ?? string.Empty : string.Empty,
             CacheDirectory = CachePathBox.Text?.Trim() ?? string.Empty,
+            XDeltaPath = view.SupportsXDeltaPath ? XDeltaPathBox.Text?.Trim() ?? string.Empty : string.Empty,
+            TimeLimit = view.SupportsTimeLimit ? TimeLimitBox.Text?.Trim() ?? string.Empty : string.Empty,
             UseCodeMerge = view.SupportsMergeOptions && CodeMergeCheck.IsChecked == true,
             UsePropertyMerge = view.SupportsMergeOptions && PropertiesMergeCheck.IsChecked == true,
             UseSequentialMerge = view.SupportsSequentialMerge && SequentialMergeCheck.IsChecked == true,
@@ -204,6 +210,7 @@ public sealed partial class MainWindow : Window, IDisposable
         PrimaryPathBox.Text = string.Empty;
         AdditionalPathsBox.Text = string.Empty;
         OutputPathBox.Text = string.Empty;
+        TimeLimitBox.Text = string.Empty;
         CodeMergeCheck.IsChecked = false;
         PropertiesMergeCheck.IsChecked = false;
         SequentialMergeCheck.IsChecked = false;

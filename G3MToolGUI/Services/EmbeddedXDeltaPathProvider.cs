@@ -12,14 +12,20 @@ internal static class EmbeddedXDeltaPathProvider
     /// <summary>Extracts the bundled xdelta on first use. Throws <see cref="InvalidOperationException"/> when this build bundles none for the platform.</summary>
     public static string GetPath() => ExecutablePath.Value;
 
-    /// <summary>The xdelta to run: the library default when one is set, else the bundled copy.</summary>
-    public static string Resolve() => XDeltaService.DefaultExecutablePath is { Length: > 0 } configured && File.Exists(configured) ? configured : GetPath();
+    /// <summary>An xdelta program chosen by the user, used instead of the bundled copy. Empty or null means the bundled one.</summary>
+    public static string? Override { get; set; }
 
-    /// <summary>Points the library at the bundled xdelta for operations that may use it. A build without one only fails the operations that need it.</summary>
+    // The path TryConfigure stored last, so it can tell its own value from one that something else set.
+    private static string? s_configured;
+
+    /// <summary>The xdelta to run: the chosen override, else the library default when one is set, else the bundled copy.</summary>
+    public static string Resolve() => Override is { Length: > 0 } chosen ? chosen : XDeltaService.DefaultExecutablePath is { Length: > 0 } configured && File.Exists(configured) ? configured : GetPath();
+
+    /// <summary>Points the library at the chosen or bundled xdelta for operations that may use it. A build without one only fails the operations that need it.</summary>
     public static void TryConfigure()
     {
-        if (XDeltaService.DefaultExecutablePath is { Length: > 0 }) return;
-        try { XDeltaService.DefaultExecutablePath = GetPath(); }
+        if (XDeltaService.DefaultExecutablePath is { Length: > 0 } current && current != s_configured) return;
+        try { XDeltaService.DefaultExecutablePath = s_configured = Override is { Length: > 0 } chosen ? chosen : GetPath(); }
         catch (InvalidOperationException exception) { LogService.Warning(exception.Message); }
     }
 

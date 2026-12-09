@@ -29,6 +29,7 @@ public sealed class ModdingOperationRequest
     public IReadOnlyList<string> InputPaths { get; init; } = [];
     public string OutputPath { get; init; } = string.Empty;
     public string CacheDirectory { get; init; } = string.Empty;
+    public string XDeltaPath { get; init; } = string.Empty;
     public string TimeLimit { get; init; } = string.Empty;
     public bool UseCodeMerge { get; init; }
     public bool UsePropertyMerge { get; init; }
@@ -59,6 +60,7 @@ public sealed partial class ModdingOperationService : IDisposable
     public async Task<ModdingOperationResult> RunAsync(ModdingOperationRequest request, CancellationToken cancellationToken = default)
     {
         using var logging = LogService.BeginScope(OnLogMessage, OnProgress, verbose: true);
+        EmbeddedXDeltaPathProvider.Override = EmptyToNull(request.XDeltaPath);
         try
         {
             return await ExecuteAsync(request, cancellationToken);

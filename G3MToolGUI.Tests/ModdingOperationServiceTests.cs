@@ -452,6 +452,30 @@ public sealed class ModdingOperationServiceTests
         }
     }
 
+    [Fact]
+    public async Task ChosenXDeltaProgramReplacesTheBundledOneOnlyForThatRun()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-xdelta-path-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.bin");
+            var modified = Path.Combine(directory, "modified.bin");
+            await File.WriteAllBytesAsync(original, [1, 2, 3, 4], TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(modified, [1, 9, 3, 4, 5], TestContext.Current.CancellationToken);
+            var missing = Path.Combine(directory, "no-such-xdelta.exe");
+            using ModdingOperationService service = new();
+            ModdingOperationRequest Create(string xdeltaPath) => new() { Operation = ModdingOperation.CreateXDelta, OriginalPath = original, PrimaryPath = modified, OutputPath = Path.Combine(directory, "patch.xdelta"), XDeltaPath = xdeltaPath };
+
+            var chosen = await service.RunAsync(Create(missing), TestContext.Current.CancellationToken);
+            Assert.False(chosen.Success);
+            Assert.Contains(missing, chosen.Summary, StringComparison.Ordinal);
+
+            var bundled = await service.RunAsync(Create(string.Empty), TestContext.Current.CancellationToken);
+            Assert.True(bundled.Success, bundled.Summary);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     private static ModdingOperationRequest CreateRequest(string original, string modified, string output) => new()
     {
         Operation = ModdingOperation.CreatePatch,

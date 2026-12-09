@@ -118,6 +118,22 @@ public sealed class MainWindowTests : IDisposable
                 Assert.Empty(Request().OutputPath);
                 Assert.False(Request().UseSequentialMerge);
 
+                Select("Create XDelta patch");
+                Control<TextBox>("XDeltaPathBox").Text = " C:\\tools\\xdelta.exe ";
+                Control<TextBox>("TimeLimitBox").Text = "30";
+                Assert.Equal("C:\\tools\\xdelta.exe", Request().XDeltaPath);
+                Assert.Empty(Request().TimeLimit);
+                Assert.False(Control<TextBox>("TimeLimitBox").IsVisible);
+                Select("Run a script");
+                Assert.True(Control<Expander>("AdvancedExpander").IsVisible);
+                Assert.Equal("C:\\tools\\xdelta.exe", Request().XDeltaPath); // the program stays chosen when the operation changes
+                Assert.Empty(Request().TimeLimit);
+                Control<TextBox>("TimeLimitBox").Text = "30";
+                Assert.Equal("30", Request().TimeLimit);
+                Select("Inspect a file");
+                Assert.False(Control<Expander>("AdvancedExpander").IsVisible);
+                Assert.Empty(Request().XDeltaPath);
+
                 foreach (var item in Control<ComboBox>("OperationPicker").Items.Cast<object>())
                 {
                     Control<TextBox>("PrimaryPathBox").Text = "stale-input.win";

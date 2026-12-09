@@ -87,6 +87,9 @@
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Setter Property="BorderThickness" Value="2" />
   </Style>
+  <Style Selector="Expander">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
   <Style Selector="ProgressBar">
     <Setter Property="Background" Value="#3A3A3A" />
     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
