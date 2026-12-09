@@ -11,6 +11,21 @@ internal static class XDeltaProcess
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
 
+    /// <summary>Whether the file starts with the VCDIFF header that xdelta writes, whatever its extension.</summary>
+    public static bool IsVcdiff(string path)
+    {
+        Span<byte> header = stackalloc byte[3];
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return stream.ReadAtLeast(header, 3, throwOnEndOfStream: false) == 3 && header is [0xD6, 0xC3, 0xC4];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static Task<XDeltaRun> CreateAsync(string executable, string originalPath, string modifiedPath, string outputPath, CancellationToken cancellationToken) =>
         RunFilesAsync(executable, create: true, originalPath, modifiedPath, outputPath, cancellationToken);
 

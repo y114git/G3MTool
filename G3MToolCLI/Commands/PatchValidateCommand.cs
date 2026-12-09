@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Execution;
 
 namespace G3MToolCLI.Commands;
 
@@ -21,6 +22,12 @@ internal static class PatchValidateCommand
             if (!Program.JsonOutput)
             {
                 Console.WriteLine("Validating G3M patch: " + patch.FullName);
+            }
+            if (patch.Exists && XDeltaProcess.IsVcdiff(patch.FullName))
+            {
+                PatchCommand.WriteErrorJsonOrText("patch validate", patch.Name + " is an XDelta patch. patch validate checks .g3mpatch files only.");
+                Environment.ExitCode = 1;
+                return;
             }
             var result = await PatchService.ValidatePatchAsync(patch.FullName, data?.FullName, G3MCacheOptions.FromDirectory(cacheDir?.FullName), Program.Cancellation);
             if (!result.Success)
