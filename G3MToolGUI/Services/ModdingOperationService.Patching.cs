@@ -186,23 +186,22 @@ public sealed partial class ModdingOperationService
         return new(true, summary, [listingPath]);
     }
 
-    // Next to the inspected file, or in the temporary folder when that folder cannot be written.
+    // The temporary folder keeps listings out of game folders; an earlier listing is never replaced.
     private static string SaveListing(string inspectedPath, string text)
     {
-        var path = inspectedPath + ".info.txt";
-        try
-        {
-            File.WriteAllText(path, text);
-            return path;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            var directory = Path.Combine(Path.GetTempPath(), "g3mtool-gui");
-            Directory.CreateDirectory(directory);
-            path = Path.Combine(directory, Path.GetFileName(inspectedPath) + ".info.txt");
-            File.WriteAllText(path, text);
-            return path;
-        }
+        var directory = Path.Combine(Path.GetTempPath(), "g3mtool-gui");
+        Directory.CreateDirectory(directory);
+        var path = UniquePath(Path.Combine(directory, Path.GetFileName(inspectedPath) + ".info.txt"));
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private static string UniquePath(string path)
+    {
+        var candidate = path;
+        for (var number = 2; File.Exists(candidate); number++)
+            candidate = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "_" + number + Path.GetExtension(path));
+        return candidate;
     }
 
     // The original, cache and fallback choices come from the request; a batch passes each input and output of its own.

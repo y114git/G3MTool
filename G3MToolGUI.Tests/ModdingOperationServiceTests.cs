@@ -508,6 +508,10 @@ public sealed class ModdingOperationServiceTests
             var full = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = original, FullListing = true }, TestContext.Current.CancellationToken);
             Assert.True(full.Success, full.Summary);
             var listing = Assert.Single(full.Outputs);
+            Assert.Equal(Path.Combine(Path.GetTempPath(), "g3mtool-gui"), Path.GetDirectoryName(listing));
+            Assert.Empty(Directory.GetFiles(directory, "*.info.txt"));
+            var again = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.Inspect, PrimaryPath = original, FullListing = true }, TestContext.Current.CancellationToken);
+            Assert.NotEqual(listing, Assert.Single(again.Outputs));
             Assert.Contains("DETAILED RESOURCE LISTING", await File.ReadAllTextAsync(listing, TestContext.Current.CancellationToken), StringComparison.Ordinal);
             Assert.DoesNotContain("DETAILED RESOURCE LISTING", log);
             Assert.Contains(log, line => line.Contains(listing, StringComparison.Ordinal));
