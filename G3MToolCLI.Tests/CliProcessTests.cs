@@ -393,6 +393,38 @@ public sealed class CliProcessTests
     }
 
     [Fact]
+    public async Task CancelledBatchReturnsTheFinishedJobsWhenAsked()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-cancel-partial-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            var first = Path.Combine(directory, "first.win");
+            var second = Path.Combine(directory, "second.win");
+            CreateRoomDataFile(original);
+            ModifyDataFile(original, first, data => data.Rooms[1].Width = 123);
+            ModifyDataFile(original, second, data => data.Rooms[1].Width = 456);
+            using var cancellation = new CancellationTokenSource();
+
+            var result = await G3MToolCLI.Services.Patching.BatchPatchService.CreateBatchAsync([first, second], new Services.Patching.BatchOptions
+            {
+                Host = Services.Patching.CliBatchHost.Create(),
+                OriginalPath = original,
+                OutDir = Path.Combine(directory, "out"),
+                CancellationToken = cancellation.Token,
+                ReturnOnCancel = true,
+                ItemFinished = _ => cancellation.Cancel()
+            });
+
+            Assert.True(result.Cancelled);
+            Assert.Equal(1, result.Completed);
+            Assert.Equal(2, result.Total);
+            Assert.Single(Directory.GetFiles(Path.Combine(directory, "out")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task CancelledBatchCreateThrowsAndWritesNothing()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-cancel-").FullName;

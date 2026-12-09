@@ -28,7 +28,9 @@ public sealed partial class ModdingOperationService
         var error = RequireFile(request.OriginalPath, "Original data file") ?? (request.InputPaths.Count == 0 ? "Enter at least one merge set." : null) ?? RequireDirectory(request.PrimaryPath) ?? string.Empty;
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
         LogService.SetOperation("Merging patch batches");
-        return Describe(await BatchPatchService.MergeBatchAsync(request.InputPaths, BatchOptions(request, EmptyToNull(request.OutputPath), request.PrimaryPath, cancellationToken)));
+        // A trailing comma or blank entry in a set line is not a patch; the CLI keeps its stricter parsing.
+        string[] sets = [.. request.InputPaths.Select(line => string.Join(',', line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))).Where(line => line.Length != 0)];
+        return Describe(await BatchPatchService.MergeBatchAsync(sets, BatchOptions(request, EmptyToNull(request.OutputPath), request.PrimaryPath, cancellationToken)));
     }
 
     private BatchOptions BatchOptions(ModdingOperationRequest request, string? outDir, string? applyDir, CancellationToken cancellationToken) => new()
@@ -45,6 +47,8 @@ public sealed partial class ModdingOperationService
         UsePropertyMerge = request.UsePropertyMerge,
         WriteReports = request.FullReport,
         CancellationToken = cancellationToken,
+        ReturnOnCancel = true,
+        ItemFinished = item => { if (!item.Success) LogService.Error(item.Error ?? "A batch job failed."); },
         Progress = LogService.Progress,
         Host = new BatchHost(
             (original, input, temporaryDirectory) => MaterializeInputAsync(original, input, temporaryDirectory, cancellationToken),
@@ -54,8 +58,9 @@ public sealed partial class ModdingOperationService
 
     private static ModdingOperationResult Describe(BatchResult result)
     {
-        foreach (var item in result.Items.Where(item => !item.Success)) LogService.Error(item.Error ?? "A batch job failed.");
+        List<string> outputs = [.. result.Items.Where(item => item.Success).SelectMany(item => item.Outputs)];
+        if (result.Cancelled) return new(false, result.Failed == 0 ? $"Cancelled; {result.Completed}/{result.Total} completed." : $"Cancelled; {result.Completed}/{result.Total} completed; {result.Failed} failed.", outputs);
         var deduplicated = result.Deduplicated == 0 ? string.Empty : $"; {result.Deduplicated} reused";
-        return new(result.Failed == 0 && result.Completed == result.Total, $"{result.Completed}/{result.Total} completed; {result.Failed} failed{deduplicated}.", [.. result.Items.Where(item => item.Success).SelectMany(item => item.Outputs)]);
+        return new(result.Failed == 0 && result.Completed == result.Total, $"{result.Completed}/{result.Total} completed; {result.Failed} failed{deduplicated}.", outputs);
     }
 }

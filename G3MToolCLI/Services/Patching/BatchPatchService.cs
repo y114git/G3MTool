@@ -16,6 +16,9 @@ internal sealed class BatchOptions
 {
     public required BatchHost Host { get; init; }
     public Action<int, int>? Progress { get; init; }
+    public Action<BatchItemResult>? ItemFinished { get; init; }
+    /// <summary>When set, a cancelled run returns what it finished (see <see cref="BatchResult.Cancelled"/>) instead of throwing.</summary>
+    public bool ReturnOnCancel { get; init; }
     public required string OriginalPath { get; init; }
     public string? OutDir { get; init; }
     public string? ApplyDir { get; init; }
@@ -49,6 +52,7 @@ internal sealed class BatchResult
     public int Completed { get; set; }
     public int Failed { get; set; }
     public int Deduplicated { get; set; }
+    public bool Cancelled { get; set; }
     public List<BatchItemResult> Items { get; } = [];
 }
 
@@ -131,34 +135,45 @@ internal static class BatchPatchService
         var completed = new Dictionary<string, BatchItemResult>(StringComparer.Ordinal);
         foreach (var job in jobs)
         {
-            options.CancellationToken.ThrowIfCancellationRequested();
             BatchItemResult item;
-            var canReuse = job.Inputs.All(path => Path.GetExtension(path).Equals(".g3mpatch", StringComparison.OrdinalIgnoreCase));
-            if (canReuse && completed.TryGetValue(job.Key, out var previous))
+            var canReuse = job.Inputs.All(IsPatchFile);
+            try
             {
-                try
+                options.CancellationToken.ThrowIfCancellationRequested();
+                if (canReuse && completed.TryGetValue(job.Key, out var previous))
                 {
-                    item = previous with { Index = job.Index, Inputs = job.Inputs, Outputs = CopyOutputs(previous.Outputs, job.Outputs), Deduplicated = true, Seconds = 0 };
-                    result.Deduplicated++;
+                    try
+                    {
+                        item = previous with { Index = job.Index, Inputs = job.Inputs, Outputs = CopyOutputs(previous.Outputs, job.Outputs), Deduplicated = true, Seconds = 0 };
+                        result.Deduplicated++;
+                    }
+                    catch (Exception exception)
+                    {
+                        item = Failed(job, exception.Message, 0, deduplicated: true);
+                    }
                 }
-                catch (Exception exception)
+                else
                 {
-                    item = Failed(job, exception.Message, 0, deduplicated: true);
+                    item = await execute(job, options);
+                    if (item.Success && canReuse) completed.TryAdd(job.Key, item);
                 }
             }
-            else
+            catch (OperationCanceledException) when (options.ReturnOnCancel)
             {
-                item = await execute(job, options);
-                if (item.Success && canReuse) completed.TryAdd(job.Key, item);
+                result.Cancelled = true;
+                break;
             }
 
             result.Items.Add(item);
             if (item.Success) result.Completed++; else result.Failed++;
+            options.ItemFinished?.Invoke(item);
             options.Progress?.Invoke(result.Items.Count, jobs.Count);
             if (!item.Success && !options.ContinueOnError) break;
         }
         return result;
     }
+
+    private static bool IsPatchFile(string path) => Path.GetExtension(path) is var extension && (extension.Equals(".g3mpatch", StringComparison.OrdinalIgnoreCase) || extension.Equals(".zip", StringComparison.OrdinalIgnoreCase));
 
     private static async Task<BatchItemResult> ApplyAsync(Job job, BatchOptions options)
     {
@@ -167,7 +182,7 @@ internal static class BatchPatchService
         try
         {
             temporaryDirectory = Path.Combine(Path.GetTempPath(), $"g3mtool_batch_apply_{Guid.NewGuid():N}");
-            if (Path.GetExtension(job.Inputs[0]).Equals(".g3mpatch", StringComparison.OrdinalIgnoreCase))
+            if (IsPatchFile(job.Inputs[0]))
             {
                 var result = await PatchService.ApplyPatchAsync(options.OriginalPath, job.Inputs[0], job.Outputs[0], options.XdeltaFallback, cancellationToken: options.CancellationToken);
                 return result.Success ? Succeeded(job, timer.Elapsed.TotalSeconds) : Failed(job, result.Error, timer.Elapsed.TotalSeconds);
