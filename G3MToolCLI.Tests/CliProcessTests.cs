@@ -425,6 +425,34 @@ public sealed class CliProcessTests
     }
 
     [Fact]
+    public async Task BatchCancelledBeforeItStartsReturnsACancelledResultWhenAsked()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-cancel-early-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            var modified = Path.Combine(directory, "modified.win");
+            CreateRoomDataFile(original);
+            ModifyDataFile(original, modified, data => data.Rooms[1].Width = 123);
+            using var cancellation = new CancellationTokenSource();
+            await cancellation.CancelAsync();
+
+            var result = await G3MToolCLI.Services.Patching.BatchPatchService.CreateBatchAsync([modified], new Services.Patching.BatchOptions
+            {
+                Host = Services.Patching.CliBatchHost.Create(),
+                OriginalPath = original,
+                OutDir = Path.Combine(directory, "out"),
+                CancellationToken = cancellation.Token,
+                ReturnOnCancel = true
+            });
+
+            Assert.True(result.Cancelled);
+            Assert.Empty(result.Items);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task CancelledBatchCreateThrowsAndWritesNothing()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-cancel-").FullName;
@@ -650,6 +678,40 @@ public sealed class CliProcessTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Fact]
+    public async Task RedirectedOutputKeepsNonAsciiNamesAsUtf8()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-utf8-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "\u00dcn\u00efcode.win");
+            CreateRoomDataFile(path);
+
+            var info = await RunToolAsync("info", path);
+
+            Assert.Equal(0, info.ExitCode);
+            Assert.Contains("Data File: \u00dcn\u00efcode.win", info.StandardOutput, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task ValidateRejectsAnXDeltaFileAndNamesTheExpectedFormat()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-validate-xdelta-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "x.xdelta");
+            await File.WriteAllBytesAsync(path, [0xD6, 0xC3, 0xC4, 0, 0, 0], TestContext.Current.CancellationToken);
+
+            var result = await RunToolAsync("patch", "validate", path);
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains(".g3mpatch", result.StandardOutput + result.StandardError, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     private static void CreateRoomDataFile(string path)
     {
         using var data = GameMakerData.CreateNew2026LTS();
@@ -689,6 +751,8 @@ public sealed class CliProcessTests
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
             CreateNoWindow = true
         };
         foreach (var argument in arguments)
