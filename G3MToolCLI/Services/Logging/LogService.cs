@@ -8,6 +8,9 @@ public static class LogService
 
     private static int _lastProgressPercent = -1;
 
+    // A progress update rewrites its line with a carriage return and leaves it open; a message printed then needs its own line.
+    private static bool _progressLineOpen;
+
     private static string _currentOperation = "";
 
     private static FileLogWriter? _fileWriter;
@@ -63,6 +66,7 @@ public static class LogService
         WriteToFile(message);
         if (Verbose && !Suppress)
         {
+            EndProgressLine();
             Console.WriteLine(message);
         }
     }
@@ -72,6 +76,7 @@ public static class LogService
         WriteToFile(message);
         if (!Suppress)
         {
+            EndProgressLine();
             Console.WriteLine(message);
         }
     }
@@ -79,6 +84,7 @@ public static class LogService
     public static void Error(string message)
     {
         WriteToFile("Error: " + message);
+        EndProgressLine();
         Console.Error.WriteLine("Error: " + message);
     }
 
@@ -87,6 +93,7 @@ public static class LogService
         WriteToFile("[Warning] " + message);
         if (!Suppress)
         {
+            EndProgressLine();
             Console.ForegroundColor = ConsoleColor.Yellow;
             Console.WriteLine("[Warning] " + message);
             Console.ResetColor();
@@ -107,6 +114,7 @@ public static class LogService
                 _lastProgressPercent = percent;
                 Console.Write($"\r{_currentOperation}: {percent}%          ");
                 Console.Out.Flush();
+                _progressLineOpen = true;
             }
         }
     }
@@ -127,14 +135,21 @@ public static class LogService
         {
             return;
         }
+        EndProgressLine();
         using (_lock.EnterScope())
         {
-            if (_lastProgressPercent >= 0)
-            {
-                Console.WriteLine();
-                Console.Out.Flush();
-            }
             _lastProgressPercent = -1;
+        }
+    }
+
+    private static void EndProgressLine()
+    {
+        using (_lock.EnterScope())
+        {
+            if (!_progressLineOpen) return;
+            _progressLineOpen = false;
+            Console.WriteLine();
+            Console.Out.Flush();
         }
     }
 
