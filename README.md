@@ -35,6 +35,10 @@
   <a href="https://t.me/y_maintg">Telegram</a>
 </p>
 
+<p align="center">
+  <a href="https://g3m.gitbook.io/g3m-wiki/g3mtool/comparison">What is the difference between G3MTool, Delta Patcher, and UndertaleModCli?</a>
+</p>
+
 G3MTool provides command-line and graphical front ends for G3MLib. Both work with GameMaker data files and support `.g3mpatch` and XDelta workflows.
 
 - **G3MTool CLI** is the command-line interface for automation, scripts, and interactive terminal use.
