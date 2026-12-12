@@ -16,7 +16,7 @@
 
 <h1 align="center">G3MTool</h1>
 <p align="center">
-  Command-line and graphical tool for patching, merging and inspecting GameMaker data files.
+  Cross-platform CLI and GUI tool for patching, merging, and inspecting GameMaker data files (.g3mpatch and .xdelta).
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
   <a href="https://g3m.gitbook.io/g3m-wiki/g3mtool/comparison">What is the difference between G3MTool, Delta Patcher, and UndertaleModCli?</a>
 </p>
 
-G3MTool provides command-line and graphical front ends for G3MLib. Both work with GameMaker data files and support `.g3mpatch` and XDelta workflows.
+G3MTool provides command-line and graphical front ends for G3MLib. Both work with GameMaker data files and support `.g3mpatch` and XDelta workflows. It is the patching and merging engine used by G3M, Deltamod, and Simple FB3 Manager.
 
 - **G3MTool CLI** is the command-line interface for automation, scripts, and interactive terminal use.
 - **G3MTool GUI** is the cross-platform graphical interface for patching, merging, comparison, inspection, batch work, scripts, and external programs.
