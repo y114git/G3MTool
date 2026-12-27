@@ -391,10 +391,10 @@ public sealed class ModdingOperationServiceTests
         Directory.CreateDirectory(directory);
         try
         {
-            var original = Path.Combine(directory, "original.bin");
+            var original = Path.Combine(directory, "oryginał 漢字.bin");
             var modified = Path.Combine(directory, "modified.bin");
-            var patch = Path.Combine(directory, "patch.xdelta");
-            var output = Path.Combine(directory, "output.bin");
+            var patch = Path.Combine(directory, "Łódź 漢字", "rozdzial 1.xdelta");
+            var output = Path.Combine(directory, "wyjście.bin");
             await File.WriteAllBytesAsync(original, [1, 2, 3, 4], TestContext.Current.CancellationToken);
             await File.WriteAllBytesAsync(modified, [1, 9, 3, 4, 5], TestContext.Current.CancellationToken);
 
@@ -416,6 +416,11 @@ public sealed class ModdingOperationServiceTests
                 CreateRoomData(originalData);
                 ModifyData(originalData, modifiedData, data => data.Rooms[1].Width = 987);
                 Assert.True((await new XDeltaService().CreatePatchAsync(originalData, modifiedData, vcdiff)).Success);
+                var unicodePatch = Path.Combine(directory, "Łódź 漢字", "rozdzial 1.vcdiff");
+                File.Copy(vcdiff, unicodePatch);
+                var patched = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.ApplyPatch, OriginalPath = originalData, PrimaryPath = unicodePatch, OutputPath = Path.Combine(directory, "wynik.win") }, TestContext.Current.CancellationToken);
+                Assert.True(patched.Success, patched.Summary);
+                Assert.Equal(await File.ReadAllBytesAsync(modifiedData, TestContext.Current.CancellationToken), await File.ReadAllBytesAsync(Assert.Single(patched.Outputs), TestContext.Current.CancellationToken));
                 var converted = await G3MLib.Modding.Patching.PatchService.CreatePatchAsync(originalData, vcdiff, structuredPatch, cancellationToken: TestContext.Current.CancellationToken);
                 Assert.True(converted.Success, converted.Error);
                 var ensured = await G3MLib.Modding.Patching.PatchService.EnsureG3MPatchAsync(originalData, vcdiff, directory);

@@ -29,6 +29,8 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        // The library reads the errors of this command in the console code page, so it runs before the switch to UTF-8.
+        if (await XDeltaProcess.RunLibraryCommandAsync(args, EmbeddedXDeltaPathProvider.GetPath) is { } xdeltaExit) return xdeltaExit;
         UseUtf8ForRedirectedOutput();
         GameSpecificResolver.BaseDirectory = PlatformUtil.GetExecutableDirectory();
         ModdingMetadata.ToolName = "G3MTool";
@@ -172,6 +174,8 @@ internal static class Program
         Cancellation = cancellation.Token;
         try
         {
+            using var xdelta = TopLevelCommandName(parseResult) == "patch" && XDeltaPathOverride is null
+                ? XDeltaProcess.UseForLibrary(EmbeddedXDeltaPathProvider.GetPath) : null;
             var exitCode = await parseResult.InvokeAsync(s_invocation);
             if (!cancellation.IsCancellationRequested) return exitCode;
             await Console.Error.WriteLineAsync("Cancelled.");

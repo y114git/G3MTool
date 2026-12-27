@@ -26,6 +26,10 @@ public sealed class MainWindowTests : IDisposable
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [Fact]
+    public void CompiledEntryPointIsMarkedStaThread() =>
+        Assert.True(typeof(App).Assembly.EntryPoint!.IsDefined(typeof(STAThreadAttribute), inherit: false));
+
+    [Fact]
     public async Task OperationChangesAndFilePickersPreserveInputOutputRoles()
     {
         await using var session = HeadlessUnitTestSession.StartNew(typeof(MainWindowTests));

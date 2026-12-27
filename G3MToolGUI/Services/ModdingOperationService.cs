@@ -1,4 +1,5 @@
 using G3MLib.Modding.Logging;
+using G3MToolCLI.Services.Execution;
 
 namespace G3MToolGUI.Services;
 
@@ -66,6 +67,10 @@ public sealed partial class ModdingOperationService : IDisposable
         {
             if (request.Operation is not (ModdingOperation.Inspect or ModdingOperation.ValidatePatch or ModdingOperation.Compare or ModdingOperation.RunProgram))
                 EmbeddedXDeltaPathProvider.TryConfigure();
+            using var xdelta = EmbeddedXDeltaPathProvider.Override is null && request.Operation is
+                ModdingOperation.CreatePatch or ModdingOperation.ApplyPatch or ModdingOperation.MergePatches or
+                ModdingOperation.BatchCreate or ModdingOperation.BatchApply or ModdingOperation.BatchMerge
+                ? XDeltaProcess.UseForLibrary(EmbeddedXDeltaPathProvider.GetPath) : null;
             return request.Operation switch
             {
                 ModdingOperation.CreatePatch => await CreatePatchAsync(request, cancellationToken),

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text.Json;
 using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
@@ -338,23 +339,31 @@ public sealed class CliProcessTests
         }
     }
 
-    [Fact("CliProcessTests.cs", 171)]
-    public async Task CliXpatchRoundTripsArbitraryFiles()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CliXpatchRoundTripsArbitraryFiles(bool longPath)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"G3MToolTests-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         try
         {
+            var folder = longPath ? Path.Combine(directory, new string('a', 120), new string('b', 120)) : directory;
             var originalPath = Path.Combine(directory, "original.bin");
             var modifiedPath = Path.Combine(directory, "modified.bin");
-            var patchPath = Path.Combine(directory, "change.xdelta");
-            var outputPath = Path.Combine(directory, "output.bin");
+            var patchPath = Path.Combine(folder, "Łukasz 漢字", "rozdzial 1.xdelta");
+            var outputPath = Path.Combine(folder, "wyjście.bin");
             await File.WriteAllBytesAsync(originalPath, [1, 2, 3, 4, 5], TestContext.Current.CancellationToken);
             await File.WriteAllBytesAsync(modifiedPath, [1, 2, 8, 4, 5, 6, 7], TestContext.Current.CancellationToken);
 
-            Assert.Equal(0, (await RunToolAsync("xpatch", "create", originalPath, modifiedPath, patchPath)).ExitCode);
-            Assert.Equal(0, (await RunToolAsync("xpatch", "apply", originalPath, patchPath, outputPath)).ExitCode);
+            var created = await RunToolAsync("xpatch", "create", originalPath, modifiedPath, patchPath);
+            Assert.True(created.ExitCode == 0, created.StandardError);
+            var applied = await RunToolAsync("xpatch", "apply", originalPath, patchPath, outputPath);
+            Assert.True(applied.ExitCode == 0, applied.StandardError);
             Assert.Equal(await File.ReadAllBytesAsync(modifiedPath, TestContext.Current.CancellationToken), await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+            await File.WriteAllTextAsync(outputPath, "keep", TestContext.Current.CancellationToken);
+            Assert.NotEqual(0, (await RunToolAsync("xpatch", "apply", originalPath, patchPath, outputPath)).ExitCode);
+            Assert.Equal("keep", await File.ReadAllTextAsync(outputPath, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -658,6 +667,129 @@ public sealed class CliProcessTests
     }
 
     [Fact]
+    public async Task XpatchUsesTheRequestedPatchWhenAnAsciiNameAlsoExists()
+    {
+        var root = Directory.CreateTempSubdirectory("g3mtool-xpatch-");
+        try
+        {
+            var original = Path.Combine(root.FullName, "original.bin");
+            var modified = Path.Combine(root.FullName, "modified.bin");
+            var output = Path.Combine(root.FullName, "output.bin");
+            var patch = Path.Combine(root.CreateSubdirectory("Łukasz").FullName, "change.xdelta");
+            var other = Path.Combine(root.CreateSubdirectory("Lukasz").FullName, "change.xdelta");
+            var token = TestContext.Current.CancellationToken;
+            await File.WriteAllTextAsync(original, "original", token);
+            await File.WriteAllTextAsync(modified, "expected", token);
+            Assert.Equal(0, (await RunToolAsync("xpatch", "create", original, modified, patch)).ExitCode);
+            Assert.Equal(0, (await RunToolAsync("xpatch", "create", original, original, other)).ExitCode);
+            Assert.Equal(0, (await RunToolAsync("xpatch", "apply", original, patch, output)).ExitCode);
+            Assert.Equal("expected", await File.ReadAllTextAsync(output, token));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("original.win")]
+    [InlineData("data.win.bak")]
+    public async Task PatchCommandsReadXdeltaFromAUnicodeFolder(string originalName)
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-patch-path-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, originalName);
+            var first = Path.Combine(directory, "first.win");
+            var second = Path.Combine(directory, "second.win");
+            var patch = Path.Combine(directory, "Łódź 漢字", "rozdzial 1.xdelta");
+            var output = Path.Combine(directory, "output.win");
+            CreateRoomDataFile(original);
+            ModifyDataFile(original, first, data => data.Rooms[1].Width = 123);
+            ModifyDataFile(original, second, data => data.Rooms[2].Height = 456);
+            var created = await RunToolAsync("xpatch", "create", original, first, patch);
+            Assert.True(created.ExitCode == 0, created.StandardError);
+            var applied = await RunToolAsync("patch", "apply", original, patch, output);
+            Assert.True(applied.ExitCode == 0, applied.StandardError);
+            using var result = ReadDataFile(output);
+            Assert.Equal(123u, result.Rooms[1].Width);
+            var merged = Path.Combine(directory, "merged.win");
+            var report = Path.Combine(directory, "report.md");
+            var merge = await RunToolAsync("patch", "merge", original, patch, second, "--apply", merged, "--report", report);
+            Assert.True(merge.ExitCode == 0, merge.StandardError);
+            Assert.Contains("rozdzial 1", await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            using var data = ReadDataFile(merged);
+            Assert.Equal(123u, data.Rooms[1].Width);
+            Assert.Equal(456u, data.Rooms[2].Height);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task PatchScriptsCanPassRawArgumentsToXdelta()
+    {
+        var root = Directory.CreateTempSubdirectory("g3mtool-script-");
+        try
+        {
+            var original = Path.Combine(root.FullName, "original.win");
+            var script = Path.Combine(root.FullName, "change.csx");
+            CreateRoomDataFile(original);
+            await File.WriteAllTextAsync(script, """
+                var version = await new G3MLib.Modding.XDelta.XDeltaService().ExecuteRawAsync(new string[] { "-V" });
+                if (!version.Output.Contains("Xdelta version")) throw new Exception(version.Output);
+                Data.Rooms[1].Width = 234;
+                """, TestContext.Current.CancellationToken);
+            var result = await RunToolAsync("patch", "create", original, script, Path.Combine(root.FullName, "mod.g3mpatch"));
+            Assert.True(result.ExitCode == 0, result.StandardError);
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task PatchWithUnicodePathsIncludesTheRequestedXdeltaFallback()
+    {
+        var root = Directory.CreateTempSubdirectory("g3mtool-fallback-");
+        try
+        {
+            var directory = root.CreateSubdirectory("Łódź 漢字").FullName;
+            var original = Path.Combine(directory, "original.win");
+            var modified = Path.Combine(directory, "modified.win");
+            var patch = Path.Combine(directory, "chapter.g3mpatch");
+            CreateRoomDataFile(original);
+            ModifyDataFile(original, modified, data => data.Rooms[1].Width = 789);
+            var created = await RunToolAsync("patch", "create", original, modified, patch, "--xdelta-fallback");
+            Assert.True(created.ExitCode == 0, created.StandardError);
+            await using var archive = await ZipFile.OpenReadAsync(patch, TestContext.Current.CancellationToken);
+            Assert.Contains(archive.Entries, entry => entry.FullName.StartsWith("Xdelta/", StringComparison.Ordinal));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task ABundledXdeltaRunWorksInsideTheFolderItsParentDeletes()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Directory.CreateTempSubdirectory("g3mtool-work-");
+        try
+        {
+            var temp = root.CreateSubdirectory("temp").FullName;
+            var original = Path.Combine(root.FullName, "oryginał.win");
+            var modified = Path.Combine(root.FullName, "modified.win");
+            CreateRoomDataFile(original);
+            ModifyDataFile(original, modified, data => data.Rooms[1].Width = 789);
+            TaskCompletionSource<string> copied = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (var watcher = new FileSystemWatcher(temp, "original") { IncludeSubdirectories = true })
+            {
+                watcher.Created += (_, change) => copied.TrySetResult(change.Name!);
+                watcher.EnableRaisingEvents = true;
+                var result = await RunToolWithTempAsync(Environment.CurrentDirectory, temp, "patch", "create", original, modified, Path.Combine(root.FullName, "mod.g3mpatch"), "--xdelta-fallback");
+                Assert.True(result.ExitCode == 0, result.StandardError);
+                var copy = await copied.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                Assert.Equal(3, copy.Split(Path.DirectorySeparatorChar).Length);
+            }
+            Assert.Empty(Directory.GetDirectories(temp, "g3mtool-xdelta-*"));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
     public async Task PatchMergePrintsTheResultInTextMode()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-merge-text-").FullName;
@@ -743,7 +875,9 @@ public sealed class CliProcessTests
 
     private static Task<CliResult> RunToolAsync(params string[] arguments) => RunToolInDirectoryAsync(Environment.CurrentDirectory, arguments);
 
-    private static async Task<CliResult> RunToolInDirectoryAsync(string directory, params string[] arguments)
+    private static Task<CliResult> RunToolInDirectoryAsync(string directory, params string[] arguments) => RunToolWithTempAsync(directory, null, arguments);
+
+    private static async Task<CliResult> RunToolWithTempAsync(string directory, string? temp, params string[] arguments)
     {
         ProcessStartInfo startInfo = new()
         {
@@ -756,6 +890,7 @@ public sealed class CliProcessTests
             StandardErrorEncoding = System.Text.Encoding.UTF8,
             CreateNoWindow = true
         };
+        if (temp is not null) startInfo.Environment["TMP"] = temp;
         foreach (var argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);
