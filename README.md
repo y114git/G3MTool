@@ -51,13 +51,13 @@ Supported data-file extensions are `.win`, `.ios`, `.droid`, and `.unx`.
 
 ## Android
 
-Phones and tablets with Android 8 or newer run both applications. Take the `Android-arm64` file on a phone or tablet, or `Android-x64` on a device or emulator with an Intel or AMD processor.
+64-bit phones and tablets with Android 8 or newer run both applications. Take the `Android-arm64` file on a phone or tablet, or `Android-x64` on a device or emulator with an Intel or AMD processor.
 
 - **GUI:** open `G3MTool-GUI-Android-arm64-<version>.apk` on the device and allow installing from that source. The first start asks for access to all files, so the app can read and write your data files and patches.
 - **CLI:** install [Termux](https://github.com/termux/termux-app), run `termux-setup-storage` and unpack the zip in the Termux home folder:
 
 ```bash
-unzip ~/storage/downloads/G3MTool-CLI-Android-arm64-<version>.zip -d ~/g3mtool
+unzip ~/storage/downloads/G3MTool-CLI-Android-arm64-1.4.0.zip -d ~/g3mtool
 ~/g3mtool/G3MTool/G3MTool --version
 ```
 
