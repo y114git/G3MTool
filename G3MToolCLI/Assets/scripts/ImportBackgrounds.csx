@@ -55,7 +55,7 @@ string bgDir = GetInputDirectory();
 PrintLine($"[ImportBackgrounds] Importing from: {bgDir}");
 
 
-var bgDirs = Directory.GetDirectories(bgDir);
+var bgDirs = Directory.GetDirectories(bgDir).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
 if (bgDirs.Length == 0)
 {
@@ -171,7 +171,7 @@ using (TextureWorker worker = new TextureWorker())
         }
         catch (Exception ex)
         {
-            PrintLine($"[ImportBackgrounds] Failed to import {bgName}: {ex.Message}");
+            Console.WriteLine($"[ImportBackgrounds] Failed to import {bgName}: {ex.Message}");
         }
     }
 }

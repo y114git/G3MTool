@@ -45,7 +45,7 @@ int gameObjectsImported = 0;
 int gameObjectsCreated = 0;
 int gameObjectsUpdated = 0;
 
-var objDirs = Directory.GetDirectories(gameObjectsIn);
+var objDirs = Directory.GetDirectories(gameObjectsIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 Console.WriteLine($"[ImportGameObjects] Found {objDirs.Length} game object folders to import");
 // PHASE 1: Collect all JSONs and determine which are new vs existing
 var importDataList = new List<GameObjectImportData>();

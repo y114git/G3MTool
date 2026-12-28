@@ -30,7 +30,7 @@ EnsureDataLoaded();
 string timelinesIn = GetInputDirectory();
 PrintLine($"[ImportTimelines] Importing from: {timelinesIn}");
 
-string[] timelineDirs = Directory.GetDirectories(timelinesIn);
+string[] timelineDirs = Directory.GetDirectories(timelinesIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 if (timelineDirs.Length == 0)
 {
     PrintLine("[ImportTimelines] No timeline directories found, skipping import.");
@@ -201,7 +201,7 @@ foreach (string timelineDir in timelineDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportTimelines] Error importing timeline {timelineName}: {ex.Message}");
+        Console.WriteLine($"[ImportTimelines] Error importing timeline {timelineName}: {ex.Message}");
         IncrementProgress();
     }
 }

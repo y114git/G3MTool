@@ -99,7 +99,7 @@ foreach (var itemElm in items)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportTexturePageItems] Error processing item: {ex.Message}");
+        Console.WriteLine($"[ImportTexturePageItems] Error processing item: {ex.Message}");
     }
 }
 

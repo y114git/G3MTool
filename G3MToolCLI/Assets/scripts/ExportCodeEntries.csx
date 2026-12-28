@@ -112,7 +112,7 @@ void ExportCode(GameMakerCode code, string outputDir)
     }
     catch (Exception asmEx)
     {
-        PrintLine($"[ExportCodeEntries] Warning: ASM export failed for {originalCodeName}: {asmEx.Message}");
+        Console.WriteLine($"[ExportCodeEntries] Warning: ASM export failed for {originalCodeName}: {asmEx.Message}");
     }
 
     // Export GML only for top-level entries (children can't be compiled standalone)

@@ -154,7 +154,7 @@ void ExportTextureGroup(GameMakerTextureGroupInfo textureGroup, string outputDir
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportTextureGroupInfo] Failed to export texture group info {textureGroup.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportTextureGroupInfo] Failed to export texture group info {textureGroup.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

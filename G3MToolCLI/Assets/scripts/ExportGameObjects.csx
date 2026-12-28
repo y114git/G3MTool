@@ -170,7 +170,7 @@ void ExportGameObject(GameMakerGameObject gameObject, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportGameObjects] Failed to export game object {gameObject.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportGameObjects] Failed to export game object {gameObject.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

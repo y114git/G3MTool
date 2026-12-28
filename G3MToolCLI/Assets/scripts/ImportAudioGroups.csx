@@ -29,7 +29,7 @@ EnsureDataLoaded();
 string audioGroupsIn = GetInputDirectory();
 PrintLine($"[ImportAudioGroups] Importing from: {audioGroupsIn}");
 
-string[] audioGroupDirs = Directory.GetDirectories(audioGroupsIn);
+string[] audioGroupDirs = Directory.GetDirectories(audioGroupsIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 if (audioGroupDirs.Length == 0)
 {
     PrintLine("[ImportAudioGroups] No audio group directories found, skipping import.");
@@ -102,7 +102,7 @@ foreach (string audioGroupDir in audioGroupDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportAudioGroups] Error importing audio group {audioGroupName}: {ex.Message}");
+        Console.WriteLine($"[ImportAudioGroups] Error importing audio group {audioGroupName}: {ex.Message}");
         IncrementProgress();
     }
 }

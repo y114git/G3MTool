@@ -36,7 +36,7 @@ if (Data.TextureGroupInfo == null)
 string textureGroupsDir = GetInputDirectory();
 PrintLine($"[ImportTextureGroupInfo] Importing from: {textureGroupsDir}");
 
-string[] textureGroupDirs = Directory.GetDirectories(textureGroupsDir);
+string[] textureGroupDirs = Directory.GetDirectories(textureGroupsDir).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 if (textureGroupDirs.Length == 0)
 {
     PrintLine("[ImportTextureGroupInfo] No texture group info directories found, skipping import.");
@@ -87,7 +87,7 @@ foreach (string textureGroupDir in textureGroupDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportTextureGroupInfo] Error importing texture group info {textureGroupName}: {ex.Message}");
+        Console.WriteLine($"[ImportTextureGroupInfo] Error importing texture group info {textureGroupName}: {ex.Message}");
         IncrementProgress();
     }
 }

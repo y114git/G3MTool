@@ -261,7 +261,7 @@ void ExportSprite(GameMakerSprite sprite, TextureWorker worker, string outputDir
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportSprites] Failed to export sprite {sprite.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportSprites] Failed to export sprite {sprite.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

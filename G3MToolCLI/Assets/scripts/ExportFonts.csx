@@ -147,7 +147,7 @@ void ExportFont(GameMakerFont font, TextureWorker worker, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportFonts] Failed to export font {font.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportFonts] Failed to export font {font.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

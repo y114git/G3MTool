@@ -267,7 +267,7 @@ class SpriteImportData
 bool TryDirectImportFromMetadata()
 {
     // Get all sprite folders that have JSON metadata
-    var spriteFolders = Directory.GetDirectories(spritesPath);
+    var spriteFolders = Directory.GetDirectories(spritesPath).Order(StringComparer.OrdinalIgnoreCase).ToArray();
     if (spriteFolders.Length == 0) return false;
     // PHASE 1: Collect all sprite data and determine which are new vs existing
     var importDataList = new List<SpriteImportData>();
@@ -357,16 +357,11 @@ bool TryDirectImportFromMetadata()
             // Save old TPIs so we can reuse them (avoids changing TPI count)
             if (importData.FrameData != null)
             {
-                var oldTPIs = new List<GameMakerTexturePageItem>();
-                foreach (var texEntry in sprite.Textures)
-                {
-                    if (texEntry?.Texture != null)
-                        oldTPIs.Add(texEntry.Texture);
-                }
+                var oldFrames = sprite.Textures.Select(texEntry => texEntry?.Texture).ToList();
+                var oldTPIs = oldFrames.Where(tpi => tpi != null).ToList();
 
                 sprite.Textures.Clear();
                 bool hasInvalidTexture = false;
-                int oldTPIIndex = 0;
 
                 foreach (var frame in importData.FrameData)
                 {
@@ -392,13 +387,17 @@ bool TryDirectImportFromMetadata()
                     ushort sourceWidth = frame.ContainsKey("sourceWidth") ? (ushort)Convert.ToInt32(frame["sourceWidth"]) : (ushort)0;
                     ushort sourceHeight = frame.ContainsKey("sourceHeight") ? (ushort)Convert.ToInt32(frame["sourceHeight"]) : (ushort)0;
 
-                    // First try to find an existing TPI with matching coordinates
-                    var tpi = FindExistingTPI(texturePageIndex, sourceX, sourceY, sourceWidth, sourceHeight);
+                    // The frame's own TPI comes first: blank frames of many sprites share one spot on a page, with different sizes
+                    var ownTPI = sprite.Textures.Count < oldFrames.Count ? oldFrames[sprite.Textures.Count] : null;
+                    var tpi = IsTPIAt(ownTPI, Data.EmbeddedTextures[texturePageIndex], sourceX, sourceY, sourceWidth, sourceHeight)
+                        ? ownTPI
+                        : FindExistingTPI(texturePageIndex, sourceX, sourceY, sourceWidth, sourceHeight);
 
-                    if (tpi == null && oldTPIIndex < oldTPIs.Count)
+                    var freeTPI = oldTPIs.Except(sprite.Textures.Select(texEntry => texEntry.Texture)).FirstOrDefault();
+                    if (tpi == null && freeTPI != null)
                     {
                         // Reuse old TPI and update its properties to match TARGET
-                        tpi = oldTPIs[oldTPIIndex++];
+                        tpi = freeTPI;
                         tpi.TexturePage = Data.EmbeddedTextures[texturePageIndex];
                         tpi.SourceX = sourceX;
                         tpi.SourceY = sourceY;
@@ -479,17 +478,16 @@ GameMakerTexturePageItem FindExistingTPI(int texturePageIndex, ushort sourceX, u
 
     foreach (var tpi in Data.TexturePageItems)
     {
-        if (tpi.TexturePage == texturePage &&
-            tpi.SourceX == sourceX &&
-            tpi.SourceY == sourceY &&
-            tpi.SourceWidth == sourceWidth &&
-            tpi.SourceHeight == sourceHeight)
+        if (IsTPIAt(tpi, texturePage, sourceX, sourceY, sourceWidth, sourceHeight))
         {
             return tpi;
         }
     }
     return null;
 }
+
+bool IsTPIAt(GameMakerTexturePageItem tpi, GameMakerEmbeddedTexture texturePage, ushort sourceX, ushort sourceY, ushort sourceWidth, ushort sourceHeight) =>
+    tpi != null && tpi.TexturePage == texturePage && tpi.SourceX == sourceX && tpi.SourceY == sourceY && tpi.SourceWidth == sourceWidth && tpi.SourceHeight == sourceHeight;
 
 GameMakerSprite CreateSpriteFromMetadata(SpriteImportData importData)
 {
@@ -582,7 +580,7 @@ TryDirectImportFromMetadata();
 // Check if there are any new sprites that need texture repacking
 // Sprite identity comes from JSON metadata, which may differ from the folder name.
 // because unnamed sprites use folder names like __unnamed_sprite__idx5890 but have empty actual names
-var spriteFolders = Directory.GetDirectories(spritesPath);
+var spriteFolders = Directory.GetDirectories(spritesPath).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 var newSpriteFolders = spriteFolders.Where(folder =>
 {
     string folderName = Path.GetFileName(folder);
@@ -629,7 +627,7 @@ try
     foreach (string folder in newSpriteFolders)
     {
         string spriteName = Path.GetFileName(folder);
-        var pngFiles = Directory.GetFiles(folder, "*.png");
+        var pngFiles = Directory.GetFiles(folder, "*.png").Order(StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (string pngFile in pngFiles)
         {
             string destFile = Path.Combine(newSpritesDir, Path.GetFileName(pngFile));
@@ -713,7 +711,7 @@ try
                 catch (Exception e)
                 {
                     Log($"[REPACK] ERROR parsing sprite name: {stripped} - {e.Message}");
-                    PrintLine($"[ImportSprites] Error: Image {stripped} has an invalid name. Skipping...");
+                    Console.WriteLine($"[ImportSprites] Error: Image {stripped} has an invalid name. Skipping...");
                     continue;
                 }
 
@@ -1148,7 +1146,7 @@ public class Packer
     private void ScanForTextures(string _Path, string _Wildcard)
     {
         DirectoryInfo di = new(_Path);
-        FileInfo[] files = di.GetFiles(_Wildcard, SearchOption.AllDirectories);
+        FileInfo[] files = di.GetFiles(_Wildcard, SearchOption.AllDirectories).OrderBy(file => file.FullName, StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (FileInfo fi in files)
         {
             (int width, int height) = TextureWorker.GetImageSizeFromFile(fi.FullName);

@@ -88,7 +88,7 @@ void ExportPath(GameMakerPath path, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportPaths] Failed to export path {path.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportPaths] Failed to export path {path.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

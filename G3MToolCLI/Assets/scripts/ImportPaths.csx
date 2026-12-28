@@ -29,7 +29,7 @@ EnsureDataLoaded();
 string pathsIn = GetInputDirectory();
 PrintLine($"[ImportPaths] Importing from: {pathsIn}");
 
-string[] pathDirs = Directory.GetDirectories(pathsIn);
+string[] pathDirs = Directory.GetDirectories(pathsIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 if (pathDirs.Length == 0)
 {
     PrintLine("[ImportPaths] No path directories found, skipping import.");
@@ -129,7 +129,7 @@ foreach (string pathDir in pathDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportPaths] Error importing path {pathName}: {ex.Message}");
+        Console.WriteLine($"[ImportPaths] Error importing path {pathName}: {ex.Message}");
         IncrementProgress();
     }
 }

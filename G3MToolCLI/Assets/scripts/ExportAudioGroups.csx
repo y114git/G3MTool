@@ -75,7 +75,7 @@ void ExportAudioGroup(GameMakerAudioGroup audioGroup, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportAudioGroups] Failed to export audio group {audioGroup.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportAudioGroups] Failed to export audio group {audioGroup.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

@@ -172,7 +172,7 @@ foreach (string textureSubDir in textureDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportEmbeddedTextures] Failed to import {textureName}: {ex.Message}");
+        Console.WriteLine($"[ImportEmbeddedTextures] Failed to import {textureName}: {ex.Message}");
     }
 }
 

@@ -229,7 +229,7 @@ void ImportShader(string shaderDir)
 int shadersImported = 0;
 int shadersUpdated = 0;
 
-var shaderDirs = Directory.GetDirectories(shadersIn);
+var shaderDirs = Directory.GetDirectories(shadersIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 foreach (var shaderDir in shaderDirs)
 {
     try
@@ -241,7 +241,7 @@ foreach (var shaderDir in shaderDirs)
     }
     catch (Exception e)
     {
-        PrintLine($"[ImportShaders] ERROR: Failed to import {shaderDir}: {e.Message}");
+        Console.WriteLine($"[ImportShaders] ERROR: Failed to import {shaderDir}: {e.Message}");
     }
 }
 

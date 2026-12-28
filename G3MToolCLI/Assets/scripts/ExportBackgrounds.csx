@@ -111,7 +111,7 @@ void ExportBackground(GameMakerBackground bg, TextureWorker worker, string outpu
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportBackgrounds] Failed to export background {bg.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportBackgrounds] Failed to export background {bg.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

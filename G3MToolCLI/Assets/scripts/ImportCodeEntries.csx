@@ -139,7 +139,7 @@ void ImportCollisionEvent(string codeName, string gmlCode, CodeImportGroup impor
     var parsed = ParseCollisionEventName(codeName);
     if (parsed == null)
     {
-        PrintLine($"[ImportCodeEntries] Failed to parse collision event: {codeName}");
+        Console.WriteLine($"[ImportCodeEntries] Failed to parse collision event: {codeName}");
         return;
     }
 
@@ -208,7 +208,7 @@ string GetEntryFilePath(string codeDir, string originalCodeName, string extensio
     return Path.Combine(codeDir, originalCodeName + extension);
 }
 
-string[] codeDirs = Directory.GetDirectories(importFolder);
+string[] codeDirs = Directory.GetDirectories(importFolder).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 if (codeDirs.Length == 0)
 {
     Console.WriteLine("[ImportCodeEntries] No code entry directories found.");

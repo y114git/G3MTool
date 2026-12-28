@@ -73,7 +73,7 @@ for (int i = 0; i < allTextures.Count; i++)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportEmbeddedTextures] Failed to export texture {i}: {ex.Message}");
+        Console.WriteLine($"[ExportEmbeddedTextures] Failed to export texture {i}: {ex.Message}");
     }
 
     IncrementProgress();

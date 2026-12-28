@@ -21,6 +21,48 @@ string SafeName(string name)
     return sb.ToString();
 }
 
+void WriteNullableString(Utf8JsonWriter writer, string name, GameMakerString value)
+{
+    if (value?.Content == null) writer.WriteNull(name);
+    else writer.WriteString(name, value.Content);
+}
+
+void WriteEffectProperties(Utf8JsonWriter writer, string name, IEnumerable<GameMakerRoom.EffectProperty> properties)
+{
+    writer.WriteStartArray(name);
+    foreach (var property in properties)
+    {
+        writer.WriteStartObject();
+        writer.WriteNumber("kind", (int)property.Kind);
+        WriteNullableString(writer, "name", property.Name);
+        WriteNullableString(writer, "value", property.Value);
+        writer.WriteEndObject();
+    }
+    writer.WriteEndArray();
+}
+
+void WriteSpriteInstances(Utf8JsonWriter writer, string name, IEnumerable<GameMakerRoom.SpriteInstance> sprites)
+{
+    writer.WriteStartArray(name);
+    foreach (var spr in sprites)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("name", spr.Name?.Content ?? "");
+        writer.WriteString("sprite", spr.Sprite?.Name?.Content ?? "");
+        writer.WriteNumber("x", spr.X);
+        writer.WriteNumber("y", spr.Y);
+        writer.WriteNumber("scaleX", spr.ScaleX);
+        writer.WriteNumber("scaleY", spr.ScaleY);
+        writer.WriteNumber("color", (int)spr.Color);
+        writer.WriteNumber("animationSpeed", spr.AnimationSpeed);
+        writer.WriteNumber("animationSpeedType", (int)spr.AnimationSpeedType);
+        writer.WriteNumber("frameIndex", spr.FrameIndex);
+        writer.WriteNumber("rotation", spr.Rotation);
+        writer.WriteEndObject();
+    }
+    writer.WriteEndArray();
+}
+
 string GetOutputDirectory()
 {
     string outputDir = OutputDir;
@@ -204,7 +246,17 @@ void ExportRoom(GameMakerRoom room, string outputDir)
                     if (Data.IsVersionAtLeast(2022, 1))
                     {
                         writer.WriteBoolean("effectEnabled", layer.EffectEnabled);
-                        writer.WriteString("effectType", layer.EffectType?.Content ?? "");
+                        WriteNullableString(writer, "effectType", layer.EffectType);
+                        if (layer.EffectProperties != null)
+                            WriteEffectProperties(writer, "effectProperties", layer.EffectProperties);
+                    }
+                    else if (layer.LayerType == GameMakerRoom.LayerType.Effect && layer.EffectData != null)
+                    {
+                        writer.WriteStartObject("effectData");
+                        WriteNullableString(writer, "effectType", layer.EffectData.EffectType);
+                        if (layer.EffectData.Properties != null)
+                            WriteEffectProperties(writer, "properties", layer.EffectData.Properties);
+                        writer.WriteEndObject();
                     }
 
                     if (layer.LayerType == GameMakerRoom.LayerType.Instances && layer.InstancesData != null)
@@ -275,33 +327,96 @@ void ExportRoom(GameMakerRoom room, string outputDir)
                                 writer.WriteNumber("scaleX", tile.ScaleX);
                                 writer.WriteNumber("scaleY", tile.ScaleY);
                                 writer.WriteNumber("color", (int)tile.Color);
+                                writer.WriteBoolean("spriteMode", tile.spriteMode);
+                                if (tile.spriteMode)
+                                    writer.WriteString("spriteDefinition", tile.SpriteDefinition?.Name?.Content ?? "");
                                 writer.WriteString("background", tile.BackgroundDefinition?.Name?.Content ?? "");
                                 writer.WriteEndObject();
                             }
                         }
                         writer.WriteEndArray();
 
-                        writer.WriteStartArray("sprites");
-                        if (assetsData.Sprites != null)
+                        WriteSpriteInstances(writer, "sprites", assetsData.Sprites ?? []);
+
+                        if (assetsData.Sequences != null)
                         {
-                            foreach (var spr in assetsData.Sprites)
+                            writer.WriteStartArray("sequences");
+                            foreach (var seq in assetsData.Sequences)
                             {
                                 writer.WriteStartObject();
-                                writer.WriteString("name", spr.Name?.Content ?? "");
-                                writer.WriteString("sprite", spr.Sprite?.Name?.Content ?? "");
-                                writer.WriteNumber("x", spr.X);
-                                writer.WriteNumber("y", spr.Y);
-                                writer.WriteNumber("scaleX", spr.ScaleX);
-                                writer.WriteNumber("scaleY", spr.ScaleY);
-                                writer.WriteNumber("color", (int)spr.Color);
-                                writer.WriteNumber("animationSpeed", spr.AnimationSpeed);
-                                writer.WriteNumber("animationSpeedType", (int)spr.AnimationSpeedType);
-                                writer.WriteNumber("frameIndex", spr.FrameIndex);
-                                writer.WriteNumber("rotation", spr.Rotation);
+                                WriteNullableString(writer, "name", seq.Name);
+                                writer.WriteString("sequence", seq.Sequence?.Name?.Content ?? "");
+                                writer.WriteNumber("x", seq.X);
+                                writer.WriteNumber("y", seq.Y);
+                                writer.WriteNumber("scaleX", seq.ScaleX);
+                                writer.WriteNumber("scaleY", seq.ScaleY);
+                                writer.WriteNumber("color", (int)seq.Color);
+                                writer.WriteNumber("animationSpeed", seq.AnimationSpeed);
+                                writer.WriteNumber("animationSpeedType", (int)seq.AnimationSpeedType);
+                                writer.WriteNumber("frameIndex", seq.FrameIndex);
+                                writer.WriteNumber("rotation", seq.Rotation);
                                 writer.WriteEndObject();
                             }
+                            writer.WriteEndArray();
                         }
-                        writer.WriteEndArray();
+
+                        if (assetsData.NineSlices != null)
+                            WriteSpriteInstances(writer, "nineSlices", assetsData.NineSlices);
+
+                        if (assetsData.ParticleSystems != null)
+                        {
+                            writer.WriteStartArray("particleSystems");
+                            foreach (var particles in assetsData.ParticleSystems)
+                            {
+                                writer.WriteStartObject();
+                                WriteNullableString(writer, "name", particles.Name);
+                                if (Data.IsVersionAtLeast(2024, 14))
+                                    writer.WriteNumber("instanceID", particles.InstanceID);
+                                writer.WriteString("particleSystem", particles.ParticleSystem?.Name?.Content ?? "");
+                                writer.WriteNumber("x", particles.X);
+                                writer.WriteNumber("y", particles.Y);
+                                writer.WriteNumber("scaleX", particles.ScaleX);
+                                writer.WriteNumber("scaleY", particles.ScaleY);
+                                writer.WriteNumber("color", (int)particles.Color);
+                                writer.WriteNumber("rotation", particles.Rotation);
+                                writer.WriteEndObject();
+                            }
+                            writer.WriteEndArray();
+                        }
+
+                        if (assetsData.TextItems != null)
+                        {
+                            writer.WriteStartArray("textItems");
+                            foreach (var text in assetsData.TextItems)
+                            {
+                                writer.WriteStartObject();
+                                WriteNullableString(writer, "name", text.Name);
+                                writer.WriteNumber("x", text.X);
+                                writer.WriteNumber("y", text.Y);
+                                writer.WriteString("font", text.Font?.Name?.Content ?? "");
+                                writer.WriteNumber("scaleX", text.ScaleX);
+                                writer.WriteNumber("scaleY", text.ScaleY);
+                                writer.WriteNumber("rotation", text.Rotation);
+                                writer.WriteNumber("color", (int)text.Color);
+                                writer.WriteNumber("originX", text.OriginX);
+                                writer.WriteNumber("originY", text.OriginY);
+                                WriteNullableString(writer, "text", text.Text);
+                                writer.WriteNumber("alignment", text.Alignment);
+                                writer.WriteNumber("charSpacing", text.CharSpacing);
+                                writer.WriteNumber("lineSpacing", text.LineSpacing);
+                                writer.WriteNumber("frameWidth", text.FrameWidth);
+                                writer.WriteNumber("frameHeight", text.FrameHeight);
+                                writer.WriteBoolean("wrap", text.Wrap);
+                                if (Data.IsVersionAtLeast(2024, 14))
+                                {
+                                    writer.WriteNumber("paragraphSpacing", text.ParagraphSpacing);
+                                    writer.WriteNumber("wrapMode", (int)text.WrapMode);
+                                    writer.WriteNumber("origin", (int)text.Origin);
+                                }
+                                writer.WriteEndObject();
+                            }
+                            writer.WriteEndArray();
+                        }
 
                         writer.WriteEndObject();
                     }
@@ -334,7 +449,7 @@ void ExportRoom(GameMakerRoom room, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportRooms] Failed to export room {room.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportRooms] Failed to export room {room.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

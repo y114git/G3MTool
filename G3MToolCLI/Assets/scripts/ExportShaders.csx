@@ -122,7 +122,7 @@ void ExportShader(GameMakerShader shader, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportShaders] Failed to export shader {shader.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportShaders] Failed to export shader {shader.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

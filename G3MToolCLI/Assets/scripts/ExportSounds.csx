@@ -64,7 +64,7 @@ IList<GameMakerEmbeddedAudio> GetAudioGroupData(GameMakerSound sound, GameMakerD
     }
     catch (Exception e)
     {
-        PrintLine($"[ExportSounds] Error loading {audioGroupName}: {e.Message}");
+        Console.WriteLine($"[ExportSounds] Error loading {audioGroupName}: {e.Message}");
         return null;
     }
 }
@@ -178,7 +178,7 @@ void ExportSound(GameMakerSound sound, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportSounds] Failed to export sound {sound.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportSounds] Failed to export sound {sound.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

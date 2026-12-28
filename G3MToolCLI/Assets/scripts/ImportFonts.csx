@@ -44,7 +44,7 @@ int created = 0;
 int skipped = 0;
 
 
-var fontDirs = Directory.GetDirectories(fontsIn);
+var fontDirs = Directory.GetDirectories(fontsIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 PrintLine($"[ImportFonts] Found {fontDirs.Length} font folder(s) to process");
 
 foreach (string fontDir in fontDirs)
@@ -229,7 +229,7 @@ foreach (string fontDir in fontDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportFonts] Failed to import {fontName}: {ex.Message}");
+        Console.WriteLine($"[ImportFonts] Failed to import {fontName}: {ex.Message}");
         skipped++;
     }
 }

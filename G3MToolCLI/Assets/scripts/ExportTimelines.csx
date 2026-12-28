@@ -111,7 +111,7 @@ void ExportTimeline(GameMakerTimeline timeline, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportTimelines] Failed to export timeline {timeline.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportTimelines] Failed to export timeline {timeline.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

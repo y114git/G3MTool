@@ -63,9 +63,9 @@ PrintLine($"[ImportTilesets] Importing from: {tilesetsIn}");
 
 
 var tilesetFilesSet = new HashSet<string>();
-foreach (var pngFile in Directory.GetFiles(tilesetsIn, "*.png"))
+foreach (var pngFile in Directory.GetFiles(tilesetsIn, "*.png").Order(StringComparer.OrdinalIgnoreCase))
     tilesetFilesSet.Add(Path.GetFileNameWithoutExtension(pngFile));
-foreach (var jsonFile in Directory.GetFiles(tilesetsIn, "*.json"))
+foreach (var jsonFile in Directory.GetFiles(tilesetsIn, "*.json").Order(StringComparer.OrdinalIgnoreCase))
 {
     string name = Path.GetFileNameWithoutExtension(jsonFile);
     if (!name.Equals("config", StringComparison.OrdinalIgnoreCase))
@@ -212,7 +212,7 @@ using (TextureWorker worker = new TextureWorker())
         }
         catch (Exception ex)
         {
-            PrintLine($"[ImportTilesets] Failed to import {tsName}: {ex.Message}");
+            Console.WriteLine($"[ImportTilesets] Failed to import {tsName}: {ex.Message}");
         }
     }
 }

@@ -137,7 +137,7 @@ void ExportTileset(GameMakerBackground ts, TextureWorker worker, string outputDi
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportTilesets] Failed to export tileset {ts.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportTilesets] Failed to export tileset {ts.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

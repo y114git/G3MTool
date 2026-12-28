@@ -41,7 +41,7 @@ SyncBinding("AudioGroups, EmbeddedAudio, Sounds, Strings", true);
 
 
 var soundDirs = new List<string>();
-foreach (var dir in Directory.GetDirectories(soundsIn))
+foreach (var dir in Directory.GetDirectories(soundsIn).Order(StringComparer.OrdinalIgnoreCase))
 {
     soundDirs.Add(Path.GetFileName(dir));
 }
@@ -96,7 +96,7 @@ foreach (string soundName in soundDirs)
         }
         catch (Exception ex)
         {
-            PrintLine($"[ImportSounds] Failed to apply metadata for {soundName}: {ex.Message}");
+            Console.WriteLine($"[ImportSounds] Failed to apply metadata for {soundName}: {ex.Message}");
         }
         continue;
     }
@@ -106,7 +106,7 @@ foreach (string soundName in soundDirs)
         byte[] audioData = File.ReadAllBytes(audioFile);
         if (audioData == null || audioData.Length == 0)
         {
-            PrintLine($"[ImportSounds] Failed to read {soundName}: empty file");
+            Console.WriteLine($"[ImportSounds] Failed to read {soundName}: empty file");
             skipped++;
             continue;
         }
@@ -182,7 +182,7 @@ foreach (string soundName in soundDirs)
             }
             catch (Exception metaEx)
             {
-                PrintLine($"[ImportSounds] Warning: Failed to apply metadata for {soundName}: {metaEx.Message}");
+                Console.WriteLine($"[ImportSounds] Warning: Failed to apply metadata for {soundName}: {metaEx.Message}");
             }
         }
 
@@ -195,7 +195,7 @@ foreach (string soundName in soundDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportSounds] Failed to import {soundName}: {ex.Message}");
+        Console.WriteLine($"[ImportSounds] Failed to import {soundName}: {ex.Message}");
         skipped++;
     }
 }

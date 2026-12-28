@@ -38,6 +38,20 @@ public class ExecuteServiceTests
                 data.Rooms[0].Width = 1234;
                 data.Rooms[0].Height = 567;
 #pragma warning disable CA2000 // the data model owns what is added to it
+                var effect = data.Strings.MakeString("_filter_tint");
+                data.Rooms[0].Layers.Add(new GameMakerRoom.Layer
+                {
+                    ParentRoom = data.Rooms[0],
+                    LayerName = data.Strings.MakeString("Texts"),
+                    LayerId = 77,
+                    LayerType = GameMakerRoom.LayerType.Assets,
+                    EffectType = effect,
+                    EffectProperties = [new() { Name = data.Strings.MakeString("g_Strength"), Value = data.Strings.MakeString("0.5") }],
+                    Data = new GameMakerRoom.Layer.LayerAssetsData { TextItems = [new() { Name = data.Strings.MakeString("text_1"), Text = data.Strings.MakeString("Hello") }] }
+                });
+                GameMakerRoom added = new() { Name = data.Strings.MakeString("room_added") };
+                GameMakerRoom own = new() { Name = data.Strings.MakeString("room_own") };
+                data.Rooms.Add(added);
                 data.Paths.Add(new GameMakerPath
                 {
                     Name = data.Strings.MakeString("route"),
@@ -49,6 +63,10 @@ public class ExecuteServiceTests
                 using (var stream = File.Create(source)) await GameMakerIO.WriteAsync(stream, data, cancellationToken: TestContext.Current.CancellationToken);
                 data.Rooms[0].Width = 1;
                 data.Rooms[0].Height = 1;
+                data.Rooms[0].Layers.Clear();
+                data.Rooms.Remove(added);
+                data.Rooms.Add(own);
+                data.GeneralInfo.RoomOrder.Add(new() { Resource = data.Rooms[1] });
                 data.Paths.Clear();
                 using (var stream = File.Create(changed)) await GameMakerIO.WriteAsync(stream, data, cancellationToken: TestContext.Current.CancellationToken);
             }
@@ -70,8 +88,12 @@ public class ExecuteServiceTests
                 using var restored = Read(resultPath);
                 if (type == "Rooms")
                 {
+                    Assert.Equal(["room_own", "room_added"], restored.GeneralInfo.RoomOrder.Select(room => room.Resource.Name.Content));
                     Assert.Equal(1234u, restored.Rooms[0].Width);
                     Assert.Equal(567u, restored.Rooms[0].Height);
+                    var layer = restored.Rooms[0].Layers.Single(layer => layer.LayerName.Content == "Texts");
+                    Assert.Equal("Hello", Assert.Single(layer.AssetsData.TextItems).Text.Content);
+                    Assert.Equal("0.5", Assert.Single(layer.EffectProperties).Value.Content);
                 }
                 else
                 {
@@ -85,6 +107,61 @@ public class ExecuteServiceTests
                     Assert.Equal(120f, route.Points[1].Speed);
                 }
             }
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task ImportSpritesKeepsThePlaceAndSizeOfEachFrame()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-shared-frame-").FullName;
+        try
+        {
+            var source = Path.Combine(directory, "source.win");
+            var changed = Path.Combine(directory, "changed.win");
+            var restoredPath = Path.Combine(directory, "restored.win");
+            var exportDirectory = Path.Combine(directory, "export");
+            using (var data = GameMakerData.CreateNew2026LTS())
+            {
+#pragma warning disable CA2000 // the data model owns what is added to it
+                GameMakerEmbeddedTexture page = new() { Name = data.Strings.MakeString("Texture 0"), Scaled = 1, TextureData = new() { Image = new G3MLib.DataFile.Util.GMImage(8, 8).ConvertToPng() } };
+                data.EmbeddedTextures.Add(page);
+                foreach (ushort size in (ushort[])[32, 640])
+                {
+                    GameMakerTexturePageItem item = new() { TexturePage = page, SourceWidth = 1, SourceHeight = 1, TargetWidth = 1, TargetHeight = 1, BoundingWidth = size, BoundingHeight = size };
+                    data.TexturePageItems.Add(item);
+                    data.Sprites.Add(new GameMakerSprite { Name = data.Strings.MakeString("spr_" + size), Width = size, Height = size, Textures = { new GameMakerSprite.TextureEntry { Texture = item } } });
+                }
+                GameMakerSprite animated = new() { Name = data.Strings.MakeString("spr_animated"), Width = 1, Height = 1 };
+                foreach (ushort x in (ushort[])[2, 3])
+                {
+                    GameMakerTexturePageItem item = new() { TexturePage = page, SourceX = x, SourceWidth = 1, SourceHeight = 1, TargetWidth = 1, TargetHeight = 1, BoundingWidth = 1, BoundingHeight = 1 };
+                    data.TexturePageItems.Add(item);
+                    animated.Textures.Add(new GameMakerSprite.TextureEntry { Texture = item });
+                }
+                data.Sprites.Add(animated);
+#pragma warning restore CA2000
+                using (var stream = File.Create(source)) await GameMakerIO.WriteAsync(stream, data, cancellationToken: TestContext.Current.CancellationToken);
+                animated.Textures[1].Texture!.SourceX = 5;
+                using (var stream = File.Create(changed)) await GameMakerIO.WriteAsync(stream, data, cancellationToken: TestContext.Current.CancellationToken);
+            }
+            foreach (var operation in new[] { "Export", "Import" })
+            {
+                var scriptName = operation + "Sprites.csx";
+                var script = Path.Combine(directory, scriptName);
+                using var stream = typeof(ExecuteService).Assembly.GetManifestResourceStream("G3MToolCLI.Assets.scripts." + scriptName)!;
+                using var reader = new StreamReader(stream);
+                await File.WriteAllTextAsync(script, await reader.ReadToEndAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+                var importing = operation == "Import";
+                var result = await ExecuteService.ExecuteScriptAsync(script, importing ? changed : source, importing ? restoredPath : Path.Combine(exportDirectory, "data.win"),
+                    importing ? [Path.Combine(exportDirectory, "Sprites")] : [], cancellationToken: TestContext.Current.CancellationToken);
+                Assert.True(result.Success, result.Error);
+            }
+
+            using var restored = Read(restoredPath);
+            Assert.Equal([2, 3], restored.Sprites.ByName("spr_animated")!.Textures.Select(frame => (int)frame.Texture!.SourceX));
+            Assert.Equal(32, restored.Sprites.ByName("spr_32")!.Textures[0].Texture!.BoundingWidth);
+            Assert.Equal(640, restored.Sprites.ByName("spr_640")!.Textures[0].Texture!.BoundingWidth);
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

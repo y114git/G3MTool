@@ -141,7 +141,7 @@ void ExportExtension(GameMakerExtension extension, string outputDir)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ExportExtensions] Failed to export extension {extension.Name?.Content}: {ex.Message}");
+        Console.WriteLine($"[ExportExtensions] Failed to export extension {extension.Name?.Content}: {ex.Message}");
     }
 
     IncrementProgressParallel();

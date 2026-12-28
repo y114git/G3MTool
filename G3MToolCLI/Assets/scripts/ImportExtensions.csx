@@ -29,7 +29,7 @@ EnsureDataLoaded();
 string extensionsIn = GetInputDirectory();
 PrintLine($"[ImportExtensions] Importing from: {extensionsIn}");
 
-string[] extensionDirs = Directory.GetDirectories(extensionsIn);
+string[] extensionDirs = Directory.GetDirectories(extensionsIn).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 if (extensionDirs.Length == 0)
 {
     PrintLine("[ImportExtensions] No extension directories found, skipping import.");
@@ -299,7 +299,7 @@ foreach (string extensionDir in extensionDirs)
     }
     catch (Exception ex)
     {
-        PrintLine($"[ImportExtensions] Error importing extension {extensionName}: {ex.Message}");
+        Console.WriteLine($"[ImportExtensions] Error importing extension {extensionName}: {ex.Message}");
         IncrementProgress();
     }
 }
