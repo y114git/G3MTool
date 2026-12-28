@@ -1,10 +1,12 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using G3MLib.Modding.Logging;
 using G3MToolGUI.Services;
 
 namespace G3MToolGUI.Tests;
@@ -156,6 +158,37 @@ public sealed class MainWindowTests : IDisposable
                     Control<ComboBox>("OperationPicker").SelectedItem = item;
                     Assert.Empty(Control<TextBox>("PrimaryPathBox").Text!);
                 }
+            }
+            finally { window.Close(); }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task LogLinesOfABusyOperationAreShownTogetherAndInOrder()
+    {
+        await using var session = HeadlessUnitTestSession.StartNew(typeof(MainWindowTests));
+        await session.Dispatch(async () =>
+        {
+            var window = new MainWindow();
+            window.Show();
+            try
+            {
+                var log = window.FindControl<SelectableTextBlock>("LogBox")!;
+                var add = typeof(MainWindow).GetMethod("AddLog", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                void Add(int number, string rest = "") => add.Invoke(window, [new ModdingLogMessage { Level = ModdingLogLevel.Information, Message = "line " + number + rest }]);
+
+                Add(-1);
+                typeof(MainWindow).GetMethod("ClearLog", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [null, null]);
+                for (var number = 0; number < 300; number++) Add(number);
+                Assert.Empty(log.Inlines!); // a layout for each line froze the window
+
+                for (var wait = 0; log.Inlines!.Count == 0 && wait < 500; wait++) await Task.Delay(10, TestContext.Current.CancellationToken);
+                Assert.Equal(Enumerable.Range(0, 300).Select(number => "line " + number), log.Inlines!.Cast<Run>().Select(run => run.Text!.Trim().Split(": ")[1]));
+
+                // More than the log holds in one go: only the newest lines are kept
+                for (var number = 0; number < 30; number++) Add(number, new string('x', 50_000));
+                for (var wait = 0; log.Inlines!.Count == 300 && wait < 500; wait++) await Task.Delay(10, TestContext.Current.CancellationToken);
+                Assert.Equal(Enumerable.Range(15, 15).Select(number => "line " + number), log.Inlines!.Cast<Run>().Select(run => run.Text!.Trim('x', '\r', '\n').Split(": ")[1]));
             }
             finally { window.Close(); }
         }, TestContext.Current.CancellationToken);

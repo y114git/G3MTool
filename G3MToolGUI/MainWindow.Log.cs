@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using System.Text;
-using Avalonia;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -15,7 +15,9 @@ public sealed partial class MainWindow
 
     private readonly StringBuilder _log = new();
     private readonly Queue<LogLine> _logLines = new();
-    private bool _scrollPending;
+    private readonly List<LogLine> _newLines = [];
+    private bool _showPending;
+    private TimeSpan _showDelay;
     private bool _logsExpanded;
 
     private sealed record LogLine(ModdingLogLevel Level, string Text);
@@ -24,6 +26,7 @@ public sealed partial class MainWindow
     {
         _log.Clear();
         _logLines.Clear();
+        _newLines.Clear();
         LogBox.Inlines?.Clear();
     }
 
@@ -57,27 +60,40 @@ public sealed partial class MainWindow
         LogLine line = new(message.Level, text);
         _log.Append(text);
         _logLines.Enqueue(line);
-        LogBox.Inlines?.Add(CreateLogRun(line));
+        _newLines.Add(line);
+        if (_showPending) return;
+        _showPending = true;
+        DispatcherTimer.RunOnce(ShowNewLines, _showDelay, DispatcherPriority.Background);
+    }
+
+    // Each change lays out the whole log again, so new lines are shown together, and the pause grows with the time one layout takes.
+    private void ShowNewLines()
+    {
+        _showPending = false;
         if (_log.Length > LogLimit)
         {
             // Trim to a low-water mark so the cost is paid once per many messages.
             var trimmed = 0;
+            var lines = 0;
             while (_log.Length - trimmed > LogLimit * 4 / 5 && _logLines.TryDequeue(out var removed))
             {
                 trimmed += removed.Text.Length;
-                if (LogBox.Inlines is { Count: > 0 } inlines) inlines.RemoveAt(0);
+                lines++;
             }
 
             _log.Remove(0, trimmed);
+            var shown = Math.Min(lines, LogBox.Inlines?.Count ?? 0);
+            LogBox.Inlines?.RemoveRange(0, shown);
+            _newLines.RemoveRange(0, lines - shown);
         }
 
-        if (_scrollPending) return;
-        _scrollPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _scrollPending = false;
-            LogScroll.Offset = new Vector(0, LogScroll.Extent.Height);
-        });
+        LogBox.Inlines?.AddRange(_newLines.Select(CreateLogRun));
+        _newLines.Clear();
+
+        var started = Stopwatch.GetTimestamp();
+        LogScroll.UpdateLayout();
+        LogScroll.ScrollToEnd();
+        _showDelay = Stopwatch.GetElapsedTime(started) * 4;
     }
 
     private void UpdateLogPanelHeight()
