@@ -25,7 +25,7 @@ internal sealed record OperationView
     public bool SupportsContinueOnError { get; init; }
     public bool SupportsXDeltaOutput { get; init; }
     public bool SupportsFullListing { get; init; }
-    public bool SupportsXDeltaPath { get; init; } = true;
+    public bool SupportsXDeltaPath { get; init; } = !OperatingSystem.IsAndroid(); // apps cannot run programs from the storage there
     public bool SupportsTimeLimit { get; init; }
     public bool SupportsReportPath { get; init; }
 
@@ -42,7 +42,9 @@ internal sealed record OperationView
         new() { Operation = ModdingOperation.BatchMerge, Title = "Merge patch batches", Description = "Run independent merges. Enter one comma-separated, low-to-high patch set per line.", Action = "Merge batches", OriginalLabel = "Original data", PrimaryLabel = "Data output directory", AdditionalLabel = "Merge sets", OutputLabel = "Patch output directory (optional)", HasOriginal = true, HasPrimary = true, HasAdditional = true, HasOutput = true, OutputIsDirectory = true, SupportsMergeOptions = true, SupportsReport = true, SupportsContinueOnError = true },
         new() { Operation = ModdingOperation.CreateXDelta, Title = "Create XDelta patch", Description = "Create a compact binary XDelta patch between two files.", Action = "Create XDelta", OriginalLabel = "Original file", PrimaryLabel = "Modified file", OutputLabel = "XDelta output", HasOriginal = true, HasPrimary = true, HasOutput = true },
         new() { Operation = ModdingOperation.ApplyXDelta, Title = "Apply XDelta patch", Description = "Apply an XDelta or VCDIFF patch to an original file.", Action = "Apply XDelta", OriginalLabel = "Original file", PrimaryLabel = "XDelta patch", OutputLabel = "Output file", HasOriginal = true, HasPrimary = true, HasOutput = true },
+#if !ANDROID // needs an xdelta program
         new() { Operation = ModdingOperation.RunXDelta, Title = "Run XDelta arguments", Description = "Run an advanced XDelta invocation using one argument per line.", Action = "Run XDelta", OriginalLabel = "Original data", PrimaryLabel = "Input", AdditionalLabel = "XDelta arguments", OutputLabel = "Output", HasAdditional = true },
+#endif
         new() { Operation = ModdingOperation.RunScript, SupportsTimeLimit = true, Title = "Run a script", Description = "Run a C# script, optionally against a data file. An output folder receives the exports, an output file also saves the data. The first argument is the script's input folder.", Action = "Run script", OriginalLabel = "Data file (optional)", PrimaryLabel = "C# script", AdditionalLabel = "Script arguments", OutputLabel = "Output data", HasOriginal = true, HasPrimary = true, HasAdditional = true, HasOutput = true },
         new() { Operation = ModdingOperation.RunProgram, SupportsXDeltaPath = false, Title = "Run a program", Description = "Run an external program with one argument per line and capture its output in Activity.", Action = "Run program", OriginalLabel = "Original data", PrimaryLabel = "Program", AdditionalLabel = "Program arguments", OutputLabel = "Output", HasPrimary = true, HasAdditional = true }
     ];

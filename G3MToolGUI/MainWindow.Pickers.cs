@@ -154,7 +154,7 @@ public sealed partial class MainWindow
                 SuggestedStartLocation = folder,
                 FileTypeChoices = types
             });
-            return Remembered(file?.TryGetLocalPath());
+            return Remembered(SavedPath(file));
         }
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -163,8 +163,14 @@ public sealed partial class MainWindow
             SuggestedStartLocation = folder,
             FileTypeFilter = types
         });
-        return files is [{ } first, ..] ? Remembered(first.TryGetLocalPath()) : null;
+        return files is [{ } first, ..] ? Remembered(await OpenedPathAsync(first)) : null;
     }
+
+#if !ANDROID // there a picked item has a link instead of a path, see MainWindow.Phone.cs
+    private static Task<string?> OpenedPathAsync(IStorageFile file) => Task.FromResult(file.TryGetLocalPath());
+    private static string? SavedPath(IStorageFile? file) => file?.TryGetLocalPath();
+    private static string? PickedFolder(IStorageFolder folder) => folder.TryGetLocalPath();
+#endif
 
     // The folder of the last pick is where the next dialog starts, also after a restart.
     private async Task<IStorageFolder?> StartFolderAsync() => LastFolder.Get() is { } folder ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
@@ -190,7 +196,8 @@ public sealed partial class MainWindow
             FileTypeFilter = [FilePickerFileTypes.All],
             SuggestedStartLocation = await StartFolderAsync()
         });
-        var paths = files.Select(file => file.TryGetLocalPath()).OfType<string>().ToList();
+        List<string> paths = [];
+        foreach (var file in files) if (await OpenedPathAsync(file) is { } path) paths.Add(path);
         if (paths.Count > 0) LastFolder.Remember(paths[0]);
         return paths;
     }
@@ -198,12 +205,12 @@ public sealed partial class MainWindow
     private async Task<string?> PickFolderAsync(string title)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false, SuggestedStartLocation = await StartFolderAsync() });
-        return folders is [{ } first, ..] ? Remembered(first.TryGetLocalPath()) : null;
+        return folders is [{ } first, ..] ? Remembered(PickedFolder(first)) : null;
     }
 
     private async Task<string?> SavePathAsync(string title, string suggestedFileName)
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedFileName, SuggestedStartLocation = await StartFolderAsync() });
-        return Remembered(file?.TryGetLocalPath());
+        return Remembered(SavedPath(file));
     }
 }

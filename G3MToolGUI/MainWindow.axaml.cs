@@ -51,7 +51,11 @@ public sealed partial class MainWindow : Window, IDisposable
             _cancellation?.Cancel();
         };
         SizeChanged += (_, _) => UpdateLogPanelHeight();
+        PreparePhone();
     }
+
+    // Only the Android build has a body for it
+    partial void PreparePhone();
 
     private OperationView SelectedBaseView => (OperationPicker.SelectedItem as OperationView) ?? OperationView.All[0];
     private OperationView SelectedView => BatchModeCheck.IsChecked == true && BatchOperations.TryGetValue(SelectedBaseView.Operation, out var batchOperation)
@@ -238,8 +242,10 @@ public sealed partial class MainWindow : Window, IDisposable
     private void UpdateStudioButtons()
     {
         var view = SelectedView;
+#if !ANDROID // no other app registers the g3mstudio:// link there
         OriginalStudioButton.IsVisible = view.HasOriginal && StudioLink.IsDataFile(OriginalPathBox.Text);
         PrimaryStudioButton.IsVisible = view.HasPrimary && StudioLink.IsDataFile(PrimaryPathBox.Text);
+#endif
     }
 
     private void OpenInStudio(string? path)
@@ -254,7 +260,11 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         try
         {
+#if ANDROID
+            if (TopLevel.GetTopLevel(this) is { } screen) Observe(screen.Launcher.LaunchUriAsync(new Uri(url)));
+#else
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+#endif
         }
         catch (Exception exception)
         {

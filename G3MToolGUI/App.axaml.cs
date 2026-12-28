@@ -10,10 +10,14 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+#if ANDROID
+        if (ApplicationLifetime is IActivityApplicationLifetime activity) activity.MainViewFactory = Window.Screen;
+#else
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow();
         }
+#endif
 
         base.OnFrameworkInitializationCompleted();
     }

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The start screen shows an icon through a circle two thirds of its size: the round art stays inside it. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/icon_art" android:inset="20%" />

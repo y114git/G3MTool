@@ -1,0 +1,85 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Builds the Android app from the sources of G3MToolGUI: the desktop project stays as it is, and what only phones and tablets need is in this folder. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <LangVersion>14.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <!-- avares://G3MToolGUI/ links in the shared XAML name the assembly. -->
+    <AssemblyName>G3MToolGUI</AssemblyName>
+    <RootNamespace>G3MToolGUI</RootNamespace>
+    <Shared>$(MSBuildThisFileDirectory)..\G3MToolGUI\</Shared>
+    <Cli>$(MSBuildThisFileDirectory)..\G3MToolCLI\</Cli>
+    <!-- The version is set once, in the desktop project. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Shared)G3MToolGUI.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+'))</Version>
+    <ApplicationId>io.github.y114git.g3mtool</ApplicationId>
+    <ApplicationTitle>G3MTool</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
+    <!-- Release trims, and a trimmed executable would also restore the build machine's runtime (win-x64, linux-x64), which has no Mono pack. -->
+    <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
+    <!-- A trimmed Release drops the texts of system errors. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <!-- The default profile covers only the Android framework: Avalonia and the app would be compiled at every start. -->
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultAvaloniaItems>false</EnableDefaultAvaloniaItems>
+    <!-- Avalonia.Android pulls AndroidX packages whose declared ranges overlap loosely; the resolved versions work together. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1608</WarningsNotAsErrors>
+    <!-- Some shared files need a using only on the desktop. -->
+    <NoWarn>$(NoWarn);IDE0005</NoWarn>
+  </PropertyGroup>
+
+  <!-- The Android SDK's implicit usings (Android.Widget.Button, ...) clash with Avalonia's names in the shared code. -->
+  <ItemGroup>
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Android.OS.Bundle" />
+    <Using Include="G3MLib.Modding.Caching" />
+    <Using Include="G3MLib.Modding.Hashing" />
+    <Using Include="G3MLib.Modding.Merging" />
+    <Using Include="G3MLib.Modding.Patching" />
+    <Using Include="G3MLib.Modding.XDelta" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(Shared)**\*.cs" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared)Program.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(Cli)Services\Execution\XDeltaFile.cs;$(Cli)Services\Execution\ScriptOutputTarget.cs;$(Cli)Services\Patching\BatchPatchService.cs;$(Cli)Commands\InfoPrinter.cs;$(Cli)Commands\InfoResourceListing.cs" Link="Services\%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="$(Shared)App.axaml;$(Shared)Styles.axaml" Link="%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(Shared)Assets\images\G3MTool_bg.png;$(Shared)Assets\images\G3MTool_logo.png" Link="Assets\images\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(Shared)Assets\icons\*_logo.png" Link="Assets\icons\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Release needs trimming to compile the app ahead of time, but scripts may use any part of .NET: only the Android bindings are trimmed. -->
+  <Target Name="KeepNetForScripts" BeforeTargets="PrepareForILLink">
+    <ItemGroup>
+      <TrimmerRootAssembly Include="@(ManagedAssemblyToLink->'%(Filename)')" Condition="'%(Filename)' != 'Mono.Android'" RootMode="All" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Phones have no windows: the copy of MainWindow.axaml compiled here is rooted in the stand-in of Window.cs and has no window size, title and icon. -->
+  <Target Name="PhoneMainWindowXaml" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <MainWindowXaml>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(Shared)MainWindow.axaml')), '^&lt;Window ([^&gt;]*?)\sWidth=[^&gt;]*&gt;', '&lt;g:Window xmlns:g="using:G3MToolGUI" $1&gt;').Replace('&lt;/Window&gt;', '&lt;/g:Window&gt;'))</MainWindowXaml>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)MainWindow.axaml" Lines="$(MainWindowXaml)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <AvaloniaXaml Include="$(IntermediateOutputPath)MainWindow.axaml" Link="MainWindow.axaml" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Android" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" />
+  </ItemGroup>
+
+</Project>
