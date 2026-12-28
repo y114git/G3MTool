@@ -53,7 +53,7 @@ public sealed partial class ModdingOperationService
         if (!string.IsNullOrWhiteSpace(request.OriginalPath) && !File.Exists(request.OriginalPath))
             return ModdingOperationResult.Failure("Original data file was not found.");
 
-        if (XDeltaProcess.IsVcdiff(request.PrimaryPath)) return ModdingOperationResult.Failure(Path.GetFileName(request.PrimaryPath) + " is an XDelta patch. Validate checks .g3mpatch files only.");
+        if (XDeltaFile.IsVcdiff(request.PrimaryPath)) return ModdingOperationResult.Failure(Path.GetFileName(request.PrimaryPath) + " is an XDelta patch. Validate checks .g3mpatch files only.");
 
         LogService.SetOperation("Validating patch");
         var result = await PatchService.ValidatePatchAsync(request.PrimaryPath, EmptyToNull(request.OriginalPath), CacheOptions(request), cancellationToken);
@@ -144,7 +144,7 @@ public sealed partial class ModdingOperationService
         using StringWriter listing = new();
         var cache = CacheOptions(request);
         string summary;
-        if (XDeltaProcess.IsVcdiff(request.PrimaryPath))
+        if (XDeltaFile.IsVcdiff(request.PrimaryPath))
         {
             InfoPrinter.PrintXDelta(request.PrimaryPath, false, text);
             summary = "XDelta patch.";

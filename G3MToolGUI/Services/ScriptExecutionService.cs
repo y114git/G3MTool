@@ -38,7 +38,6 @@ public static class ScriptExecutionService
             var exports = exportDirectory ?? (savePath is null ? null : Path.GetDirectoryName(savePath));
             if (!string.IsNullOrEmpty(exports)) Directory.CreateDirectory(exports);
             globals = new(data, dataPath ?? fullScriptPath, fullScriptPath, exports, arguments is [var firstArgument, ..] ? firstArgument : null) { Interaction = settings?.Interaction };
-            using var xdelta = XDeltaProcess.UseForScript();
             var result = await ScriptRunner.RunAsync(fullScriptPath, globals, cancellationToken, settings?.Timeout);
             if (result.Cancelled && cancellationToken.IsCancellationRequested) throw new OperationCanceledException(cancellationToken);
             if (!result.Success) return new(false, result.Error);

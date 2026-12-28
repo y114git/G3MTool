@@ -23,7 +23,7 @@ internal static class PatchValidateCommand
             {
                 Console.WriteLine("Validating G3M patch: " + patch.FullName);
             }
-            if (patch.Exists && XDeltaProcess.IsVcdiff(patch.FullName))
+            if (patch.Exists && XDeltaFile.IsVcdiff(patch.FullName))
             {
                 PatchCommand.WriteErrorJsonOrText("patch validate", patch.Name + " is an XDelta patch. patch validate checks .g3mpatch files only.");
                 Environment.ExitCode = 1;

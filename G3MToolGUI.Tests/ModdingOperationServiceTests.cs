@@ -415,7 +415,7 @@ public sealed class ModdingOperationServiceTests
                 var structuredPatch = Path.Combine(directory, "converted.g3mpatch");
                 CreateRoomData(originalData);
                 ModifyData(originalData, modifiedData, data => data.Rooms[1].Width = 987);
-                Assert.True((await new XDeltaService().CreatePatchAsync(originalData, modifiedData, vcdiff)).Success);
+                Assert.True((await new XDeltaService().CreatePatchAsync(originalData, modifiedData, vcdiff, TestContext.Current.CancellationToken)).Success);
                 var unicodePatch = Path.Combine(directory, "Łódź 漢字", "rozdzial 1.vcdiff");
                 File.Copy(vcdiff, unicodePatch);
                 var patched = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.ApplyPatch, OriginalPath = originalData, PrimaryPath = unicodePatch, OutputPath = Path.Combine(directory, "wynik.win") }, TestContext.Current.CancellationToken);
@@ -441,7 +441,7 @@ public sealed class ModdingOperationServiceTests
                 }, TestContext.Current.CancellationToken);
                 Assert.True(batch.Success, batch.Summary);
                 var batchOutput = Path.Combine(directory, "batch-applied.win");
-                Assert.True((await new XDeltaService().ApplyPatchAsync(originalData, Assert.Single(batch.Outputs), batchOutput)).Success);
+                Assert.True((await new XDeltaService().ApplyPatchAsync(originalData, Assert.Single(batch.Outputs), batchOutput, TestContext.Current.CancellationToken)).Success);
                 using var batchStream = File.OpenRead(batchOutput);
                 using var batchData = await GameMakerIO.ReadAsync(batchStream, null, cancellationToken: TestContext.Current.CancellationToken);
                 Assert.Equal(654u, batchData.Rooms[1].Width);

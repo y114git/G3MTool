@@ -33,7 +33,7 @@ public static class InfoCommand
             var cacheDir = parseResult.GetValue(cacheOption);
             var jsonOutput = Program.JsonOutput;
             var cacheOptions = G3MCacheOptions.FromDirectory(cacheDir?.FullName);
-            if (target.Exists && XDeltaProcess.IsVcdiff(target.FullName))
+            if (target.Exists && XDeltaFile.IsVcdiff(target.FullName))
             {
                 InfoPrinter.PrintXDelta(target.FullName, jsonOutput, Console.Out);
             }

@@ -14,20 +14,19 @@ public sealed partial class ModdingOperationService
     }
 
     private static Task<ModdingOperationResult> CreateXDeltaFileAsync(string originalPath, string modifiedPath, string outputPath, CancellationToken cancellationToken) =>
-        RunXDeltaFileAsync(executable => XDeltaProcess.CreateAsync(executable, originalPath, modifiedPath, outputPath, cancellationToken), outputPath, "XDelta patch created.", "XDelta creation failed.");
+        RunXDeltaFileAsync(xdelta => xdelta.CreatePatchAsync(originalPath, modifiedPath, outputPath, cancellationToken), outputPath, "XDelta patch created.", "XDelta creation failed.");
 
     private static async Task<ModdingOperationResult> ApplyXDeltaAsync(ModdingOperationRequest request, CancellationToken cancellationToken)
     {
         var error = RequireFiles(request.OriginalPath, request.PrimaryPath) ?? RequireOutput(request.OutputPath) ?? string.Empty;
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
         LogService.SetOperation("Applying XDelta patch");
-        return await RunXDeltaFileAsync(executable => XDeltaProcess.ApplyAsync(executable, request.OriginalPath, request.PrimaryPath, request.OutputPath, cancellationToken), request.OutputPath, "XDelta patch applied.", "XDelta application failed.");
+        return await RunXDeltaFileAsync(xdelta => xdelta.ApplyPatchAsync(request.OriginalPath, request.PrimaryPath, request.OutputPath, cancellationToken), request.OutputPath, "XDelta patch applied.", "XDelta application failed.");
     }
 
-    // The library's xdelta service takes no token, so xdelta runs through the shared child-process helper that Cancel can kill.
-    private static async Task<ModdingOperationResult> RunXDeltaFileAsync(Func<string, Task<XDeltaRun>> run, string outputPath, string success, string failure)
+    private static async Task<ModdingOperationResult> RunXDeltaFileAsync(Func<XDeltaService, Task<XDeltaResult>> run, string outputPath, string success, string failure)
     {
-        var result = await run(EmbeddedXDeltaPathProvider.Resolve());
+        var result = await run(XDeltaFile.Service(EmbeddedXDeltaPathProvider.Resolve()));
         LogOutput(result.Output);
         return result.Success ? new(true, success, [outputPath]) : ModdingOperationResult.Failure($"{failure} {result.Error}");
     }
@@ -36,15 +35,15 @@ public sealed partial class ModdingOperationService
     {
         if (request.InputPaths.Count == 0) return ModdingOperationResult.Failure("Enter one XDelta argument per line.");
         LogService.SetOperation("Running XDelta");
-        var result = await XDeltaProcess.RunAsync(EmbeddedXDeltaPathProvider.Resolve(), request.InputPaths, cancellationToken);
+        var result = await XDeltaFile.Service(EmbeddedXDeltaPathProvider.ResolveProgram()).ExecuteRawAsync([.. request.InputPaths], cancellationToken);
         LogOutput(result.Output);
         return result.Success ? new(true, "XDelta completed.", []) : ModdingOperationResult.Failure("XDelta failed. " + result.Error);
     }
 
-    private static void LogOutput(string text)
+    private static void LogOutput(string? text)
     {
         // TrimEnd only: the indentation of a report line carries its structure.
-        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries)) if (line.TrimEnd() is { Length: > 0 } trimmed) LogService.Info(trimmed);
+        foreach (var line in text?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? []) if (line.TrimEnd() is { Length: > 0 } trimmed) LogService.Info(trimmed);
     }
 
     private async Task<ModdingOperationResult> RunScriptAsync(ModdingOperationRequest request, CancellationToken cancellationToken)

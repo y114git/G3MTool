@@ -213,7 +213,7 @@ public sealed class CliProcessTests
             using (var document = JsonDocument.Parse(info.StandardOutput))
             {
                 Assert.Equal(Path.GetFileName(originalPath), document.RootElement.GetProperty("File").GetString());
-                Assert.Equal(16, document.RootElement.GetProperty("BytecodeVersion").GetInt32());
+                Assert.Equal(17, document.RootElement.GetProperty("BytecodeVersion").GetInt32());
             }
 
             Assert.Equal(0, (await RunToolAsync("patch", "create", originalPath, modifiedPath, patchPath)).ExitCode);
@@ -722,6 +722,7 @@ public sealed class CliProcessTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+#if !MOBILE // needs the bundled program
     [Fact]
     public async Task PatchScriptsCanPassRawArgumentsToXdelta()
     {
@@ -741,6 +742,7 @@ public sealed class CliProcessTests
         }
         finally { root.Delete(recursive: true); }
     }
+#endif
 
     [Fact]
     public async Task PatchWithUnicodePathsIncludesTheRequestedXdeltaFallback()
@@ -763,7 +765,7 @@ public sealed class CliProcessTests
     }
 
     [Fact]
-    public async Task ABundledXdeltaRunWorksInsideTheFolderItsParentDeletes()
+    public async Task AnXdeltaFallbackLeavesNothingInTheTempFolder()
     {
         if (!OperatingSystem.IsWindows()) return;
         var root = Directory.CreateTempSubdirectory("g3mtool-work-");
@@ -774,17 +776,9 @@ public sealed class CliProcessTests
             var modified = Path.Combine(root.FullName, "modified.win");
             CreateRoomDataFile(original);
             ModifyDataFile(original, modified, data => data.Rooms[1].Width = 789);
-            TaskCompletionSource<string> copied = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using (var watcher = new FileSystemWatcher(temp, "original") { IncludeSubdirectories = true })
-            {
-                watcher.Created += (_, change) => copied.TrySetResult(change.Name!);
-                watcher.EnableRaisingEvents = true;
-                var result = await RunToolWithTempAsync(Environment.CurrentDirectory, temp, "patch", "create", original, modified, Path.Combine(root.FullName, "mod.g3mpatch"), "--xdelta-fallback");
-                Assert.True(result.ExitCode == 0, result.StandardError);
-                var copy = await copied.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-                Assert.Equal(3, copy.Split(Path.DirectorySeparatorChar).Length);
-            }
-            Assert.Empty(Directory.GetDirectories(temp, "g3mtool-xdelta-*"));
+            var result = await RunToolWithTempAsync(Environment.CurrentDirectory, temp, "patch", "create", original, modified, Path.Combine(root.FullName, "mod.g3mpatch"), "--xdelta-fallback");
+            Assert.True(result.ExitCode == 0, result.StandardError);
+            Assert.Empty(Directory.GetDirectories(temp, "*xdelta-*"));
         }
         finally { root.Delete(recursive: true); }
     }

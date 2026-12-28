@@ -84,7 +84,7 @@ internal static class PatchCreateCommand
 
     private static async Task CreateXDeltaAsync(string originalPath, string materializedPath, string outputPath)
     {
-        var result = await XDeltaProcess.CreateAsync(EmbeddedXDeltaPathProvider.Resolve(), originalPath, materializedPath, outputPath, Program.Cancellation);
+        var result = await XDeltaFile.Service(EmbeddedXDeltaPathProvider.Resolve()).CreatePatchAsync(originalPath, materializedPath, outputPath, Program.Cancellation);
         if (!result.Success)
         {
             PatchCommand.WriteErrorJsonOrText("patch create", result.Error);

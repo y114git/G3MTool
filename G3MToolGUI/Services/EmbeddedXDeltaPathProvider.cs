@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using G3MLib.Modding.Logging;
-using G3MLib.Modding.XDelta;
 
 namespace G3MToolGUI.Services;
 
@@ -18,14 +17,26 @@ internal static class EmbeddedXDeltaPathProvider
     // The path TryConfigure stored last, so it can tell its own value from one that something else set.
     private static string? s_configured;
 
-    /// <summary>The xdelta to run: the chosen override, else the library default when one is set, else the bundled copy.</summary>
-    public static string Resolve() => Override is { Length: > 0 } chosen ? chosen : XDeltaService.DefaultExecutablePath is { Length: > 0 } configured && File.Exists(configured) ? configured : GetPath();
+    /// <summary>The xdelta to make and apply patches with: the chosen override, else the library default when one is set, else the bundled copy.</summary>
+    public static string Resolve() => Chosen ?? Default();
+
+    /// <summary>The same, for a run with the user's own arguments, which always needs a program.</summary>
+    public static string ResolveProgram() => Chosen ?? GetPath();
+
+#if MOBILE
+    // G3MLib makes and applies patches itself on Android, where no program can be bundled.
+    private static string Default() => string.Empty;
+#else
+    private static string Default() => GetPath();
+#endif
+
+    private static string? Chosen => Override is { Length: > 0 } chosen ? chosen : XDeltaService.DefaultExecutablePath is { Length: > 0 } configured && File.Exists(configured) ? configured : null;
 
     /// <summary>Points the library at the chosen or bundled xdelta for operations that may use it. A build without one only fails the operations that need it.</summary>
     public static void TryConfigure()
     {
         if (XDeltaService.DefaultExecutablePath is { Length: > 0 } current && current != s_configured) return;
-        try { XDeltaService.DefaultExecutablePath = s_configured = Override is { Length: > 0 } chosen ? chosen : GetPath(); }
+        try { XDeltaService.DefaultExecutablePath = s_configured = Override is { Length: > 0 } chosen ? chosen : Default(); }
         catch (InvalidOperationException exception)
         {
             // No xdelta to use: the previous run's choice must not stay configured.

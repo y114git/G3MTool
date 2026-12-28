@@ -98,7 +98,7 @@ public static class ExecuteCommand
         string? text = null;
         try
         {
-            var result = await XDeltaProcess.RunAsync(EmbeddedXDeltaPathProvider.Resolve(), args, Program.Cancellation);
+            var result = await XDeltaFile.Service(EmbeddedXDeltaPathProvider.ResolveProgram()).ExecuteRawAsync(args, Program.Cancellation);
             error = result.Success ? null : result.Error;
             text = result.Output;
         }

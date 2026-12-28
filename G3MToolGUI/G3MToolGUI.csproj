@@ -43,9 +43,10 @@
     <Using Include="G3MLib.Modding.Hashing" />
     <Using Include="G3MLib.Modding.Merging" />
     <Using Include="G3MLib.Modding.Patching" />
+    <Using Include="G3MLib.Modding.XDelta" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\G3MToolCLI\Services\Execution\XDeltaProcess.cs" Link="Services\XDeltaProcess.cs" />
+    <Compile Include="..\G3MToolCLI\Services\Execution\XDeltaFile.cs" Link="Services\XDeltaFile.cs" />
     <Compile Include="..\G3MToolCLI\Services\Execution\ScriptOutputTarget.cs" Link="Services\ScriptOutputTarget.cs" />
     <Compile Include="..\G3MToolCLI\Services\Patching\BatchPatchService.cs" Link="Services\BatchPatchService.cs" />
     <Compile Include="..\G3MToolCLI\Commands\InfoPrinter.cs" Link="Services\InfoPrinter.cs" />

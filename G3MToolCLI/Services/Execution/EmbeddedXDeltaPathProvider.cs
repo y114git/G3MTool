@@ -11,8 +11,18 @@ internal static class EmbeddedXDeltaPathProvider
     /// <summary>Extracts the bundled xdelta on first use. Throws <see cref="InvalidOperationException"/> when this build bundles none for the platform.</summary>
     public static string GetPath() => ExecutablePath.Value;
 
-    /// <summary>The xdelta to run: --xdelta-path or the bundled binary. Throws <see cref="InvalidOperationException"/> with a clear message when neither exists.</summary>
-    public static string Resolve() => Program.XDeltaPathOverride ?? GetPath();
+    /// <summary>The xdelta to make and apply patches with: --xdelta-path or the bundled binary. Throws <see cref="InvalidOperationException"/> with a clear message when neither exists.</summary>
+    public static string Resolve() => Program.XDeltaPathOverride ?? Default();
+
+    /// <summary>The same, for a run with the user's own arguments, which always needs a program.</summary>
+    public static string ResolveProgram() => Program.XDeltaPathOverride ?? GetPath();
+
+#if MOBILE
+    // G3MLib makes and applies patches itself on Android, where no program can be bundled.
+    private static string Default() => string.Empty;
+#else
+    private static string Default() => GetPath();
+#endif
 
     /// <summary>
     /// Points the library at xdelta for commands that may read xdelta input, without failing when none is bundled:

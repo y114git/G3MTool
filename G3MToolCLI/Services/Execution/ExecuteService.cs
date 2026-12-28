@@ -56,7 +56,6 @@ public static class ExecuteService
                 OutputDir = outputDir,
                 InputDir = args.FirstOrDefault() ?? string.Empty
             };
-            using var xdelta = XDeltaProcess.UseForScript();
             var result = await RunAsync(scriptPath, globals, options?.Timeout, cancellationToken);
             if (!result.Success)
             {
