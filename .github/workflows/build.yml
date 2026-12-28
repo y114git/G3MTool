@@ -60,14 +60,19 @@ jobs:
             @{ Name = 'Linux x64'; Runner = 'ubuntu-latest'; Rid = 'linux-x64'; Suffix = 'Linux-x64'; Extension = '' },
             @{ Name = 'Linux arm64'; Runner = 'ubuntu-24.04-arm'; Rid = 'linux-arm64'; Suffix = 'Linux-arm64'; Extension = '' },
             @{ Name = 'macOS x64'; Runner = 'macos-26-intel'; Rid = 'osx-x64'; Suffix = 'macOS-x64'; Extension = '' },
-            @{ Name = 'macOS arm64'; Runner = 'macos-26'; Rid = 'osx-arm64'; Suffix = 'macOS-arm64'; Extension = '' }
+            @{ Name = 'macOS arm64'; Runner = 'macos-26'; Rid = 'osx-arm64'; Suffix = 'macOS-arm64'; Extension = '' },
+            @{ Name = 'Android x64 (Termux)'; Runner = 'ubuntu-latest'; Rid = 'linux-bionic-x64'; Suffix = 'Android-x64'; Extension = '' },
+            @{ Name = 'Android arm64 (Termux)'; Runner = 'ubuntu-24.04-arm'; Rid = 'linux-bionic-arm64'; Suffix = 'Android-arm64'; Extension = '' }
           )
 
           $include = foreach ($component in $components) {
             foreach ($platform in $platforms) {
+              # the GUI for Android is an app, see the android job
+              if ($component.Component -eq 'GUI' -and $platform.Rid -like 'linux-bionic-*') { continue }
               [ordered]@{
                 name = if ($component.Component -eq 'CLI') { $platform.Name } else { "$($component.Component) $($platform.Name)" }
                 component = $component.Component
+                is_termux = $platform.Rid -like 'linux-bionic-*'
                 is_macos_gui = $component.Component -eq 'GUI' -and $platform.Rid -like 'osx-*'
                 runner = $platform.Runner
                 rid = $platform.Rid
@@ -126,7 +131,8 @@ jobs:
 
           $files = @(Get-ChildItem -LiteralPath $publishDirectory -File)
           $items = @(Get-ChildItem -LiteralPath $publishDirectory -Force)
-          if ($files.Count -ne 1 -or $items.Count -ne 1) {
+          # there is no single-file host for Android
+          if ('${{ matrix.is_termux }}' -ne 'true' -and ($files.Count -ne 1 -or $items.Count -ne 1)) {
             throw "Expected one published executable, found: $($items.Name -join ', ')"
           }
 
@@ -173,6 +179,11 @@ jobs:
             & chmod +x (Join-Path $macOsDirectory 'G3MToolGUI')
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $releaseExecutable = 'G3MToolGUI.app/Contents/MacOS/G3MToolGUI'
+          } elseif ('${{ matrix.is_termux }}' -eq 'true') {
+            Copy-Item -LiteralPath $publishDirectory -Destination (Join-Path $bundleDirectory 'G3MTool') -Recurse
+            & chmod +x (Join-Path $bundleDirectory 'G3MTool/G3MTool')
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $releaseExecutable = 'G3MTool/G3MTool'
           } else {
             Copy-Item -LiteralPath $executable -Destination $bundleDirectory
           }
@@ -215,11 +226,64 @@ jobs:
           path: ${{ steps.bundle.outputs.archive }}
           if-no-files-found: error
 
+  android:
+    name: GUI Android ${{ matrix.abi }}
+    if: ${{ inputs.build_gui }}
+    runs-on: ubuntu-latest
+    # One apk per processor type: about half the size of one that holds both.
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # The Android build runs the Java compiler and the Android SDK tools.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install the Android workload
+        run: dotnet workload install android
+
+      # With the ANDROID_KEYSTORE_BASE64 secret every build is signed with that key, so a new apk installs over the last one;
+      # without it each runner signs with a new debug key and phones refuse the update.
+      - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+        run: |
+          signing=()
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            signing=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore" "-p:AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS" -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASS -p:AndroidSigningStorePass=env:ANDROID_STORE_PASS)
+          elif [ "${{ inputs.publish_release }}" = "true" ]; then
+            echo "ERROR: a released apk needs the ANDROID_KEYSTORE_BASE64 secret"
+            exit 1
+          fi
+          project=G3MToolGUI.Android/G3MToolGUI.Android.csproj
+          dotnet build $project -c Release -p:RuntimeIdentifier=android-${{ matrix.abi }} "${signing[@]}"
+          version="$(dotnet msbuild $project -getProperty:Version -nologo -verbosity:quiet | xargs)"
+          cp G3MToolGUI.Android/bin/Release/net10.0-android/android-${{ matrix.abi }}/*-Signed.apk "G3MTool-GUI-Android-${{ matrix.abi }}-$version.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: G3MTool-GUI-Android-${{ matrix.abi }}
+          path: G3MTool-GUI-Android-*.apk
+          if-no-files-found: error
+
   release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: build
-    if: ${{ inputs.publish_release }}
+    needs: [build, android]
+    if: ${{ !cancelled() && !failure() && inputs.publish_release }}
     concurrency:
       group: g3mtool-release
       cancel-in-progress: false
@@ -260,10 +324,10 @@ jobs:
       - name: Verify release contents
         run: |
           expected=0
-          if [ "${{ inputs.build_cli }}" = "true" ]; then expected=$((expected + 6)); fi
-          if [ "${{ inputs.build_gui }}" = "true" ]; then expected=$((expected + 6)); fi
-          actual="$(find release_assets -maxdepth 1 -type f -name 'G3MTool-*.zip' | wc -l)"
-          find release_assets -maxdepth 1 -type f -name 'G3MTool-*.zip' -print
+          if [ "${{ inputs.build_cli }}" = "true" ]; then expected=$((expected + 8)); fi
+          if [ "${{ inputs.build_gui }}" = "true" ]; then expected=$((expected + 8)); fi
+          actual="$(find release_assets -maxdepth 1 -type f -name 'G3MTool-*' | wc -l)"
+          find release_assets -maxdepth 1 -type f -name 'G3MTool-*' -print
           test "$actual" -eq "$expected"
 
       - name: Create or update GitHub Release
@@ -278,4 +342,4 @@ jobs:
           make_latest: true
           overwrite_files: true
           fail_on_unmatched_files: true
-          files: release_assets/G3MTool-*.zip
+          files: release_assets/G3MTool-*

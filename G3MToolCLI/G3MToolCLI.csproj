@@ -68,4 +68,10 @@
         <Delete Files="$(PublishDir)G3MLib.pdb;$(PublishDir)G3MLib.xml" />
         <RemoveDir Directories="$(PublishDir)GameSpecificData" />
     </Target>
+    <Target Name="KeepOnlyWhatRunsInTermux" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))">
+        <ItemGroup>
+            <UnusedPublishFile Include="$(PublishDir)*.a;$(PublishDir)*.xml;$(PublishDir)*.pdb" />
+        </ItemGroup>
+        <Delete Files="@(UnusedPublishFile)" />
+    </Target>
 </Project>

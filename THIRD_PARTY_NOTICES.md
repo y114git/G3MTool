@@ -47,19 +47,35 @@ If you redistribute a release archive, include:
 
 ### Microsoft.CodeAnalysis.CSharp.Scripting
 
-- Version: `5.12.0`
+- Version: `5.13.0`
 - License: MIT
 - License text: `licenses/MIT.txt`
 
 ### Magick.NET-Q8-AnyCPU
 
 - Version: `14.17.2`
+- Not in the Android builds.
+- License: Apache-2.0
+- License text: `licenses/Apache-2.0.txt`
+
+### SkiaSharp
+
+- Version: `3.119.4`
+- Used by G3MTool GUI and by the Android builds.
+- Includes Skia (BSD-3-Clause) and the libraries it uses.
+- License: MIT
+- License texts: `licenses/MIT.txt` and `licenses/SkiaSharp-notices.txt`
+
+### VCDiff
+
+- Version: `5.1.0`
+- Used by the Android builds.
 - License: Apache-2.0
 - License text: `licenses/Apache-2.0.txt`
 
 ### Avalonia
 
-- Version: `12.2.1`
+- Version: `12.2.2`
 - Used by G3MTool GUI.
 - License: MIT
 - License text: `licenses/MIT.txt`

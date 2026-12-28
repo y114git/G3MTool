@@ -7,4 +7,31 @@
     <PackageReference Remove="G3MLib" />
     <ProjectReference Include="$(G3MLibProject)" />
   </ItemGroup>
+
+  <!-- NuGet gives a program for Termux the desktop build in the G3MLib package, which needs ImageMagick: take the Android build and what that one uses. -->
+  <PropertyGroup Condition="'$(Mobile)' == 'true'">
+    <NoWarn>$(NoWarn);CA1416</NoWarn> <!-- it is marked for Android only -->
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Mobile)' == 'true' And '$(G3MLibProject)' == ''">
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.17.2" ExcludeAssets="all" />
+    <PackageReference Include="Magick.NET.Core" Version="14.17.2" ExcludeAssets="all" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="VCDiff" Version="5.1.0" />
+  </ItemGroup>
+  <Target Name="UseAndroidG3MLib" AfterTargets="ResolvePackageAssets" Condition="'$(Mobile)' == 'true' And '$(G3MLibProject)' == ''">
+    <ItemGroup>
+      <DesktopG3MLib Include="@(RuntimeCopyLocalItems)" Condition="'%(Filename)%(Extension)' == 'G3MLib.dll'" />
+      <AndroidG3MLib Include="%(DesktopG3MLib.RootDir)%(DesktopG3MLib.Directory)..\net10.0-android*\G3MLib.dll" />
+    </ItemGroup>
+    <Error Condition="'@(DesktopG3MLib)' != '' And '@(AndroidG3MLib)' == ''" Text="The G3MLib package has no Android build." />
+    <PropertyGroup>
+      <AndroidG3MLibPath>@(AndroidG3MLib->'%(FullPath)')</AndroidG3MLibPath>
+    </PropertyGroup>
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(DesktopG3MLib)" />
+      <RuntimeCopyLocalItems Include="@(DesktopG3MLib->'$(AndroidG3MLibPath)')" />
+      <ResolvedCompileFileDefinitions Remove="@(DesktopG3MLib)" />
+      <ResolvedCompileFileDefinitions Include="@(DesktopG3MLib->'$(AndroidG3MLibPath)')" />
+    </ItemGroup>
+  </Target>
 </Project>
