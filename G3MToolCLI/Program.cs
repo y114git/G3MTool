@@ -2,6 +2,9 @@ using System.CommandLine;
 using System.CommandLine.Help;
 using System.CommandLine.Parsing;
 using System.Globalization;
+#if MOBILE
+using System.Runtime.InteropServices;
+#endif
 using System.Text;
 using G3MLib.DataFile.Decompiler;
 using G3MLib.Modding;
@@ -13,7 +16,7 @@ using G3MToolCLI.Utils;
 
 namespace G3MToolCLI;
 
-internal static class Program
+internal static partial class Program
 {
     public static bool JsonOutput { get; set; }
 
@@ -30,6 +33,9 @@ internal static class Program
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         UseUtf8ForRedirectedOutput();
+#if MOBILE
+        if (RuntimeInformation.RuntimeIdentifier.StartsWith("linux-bionic", StringComparison.Ordinal)) UseTermuxOpenSsl();
+#endif
         GameSpecificResolver.BaseDirectory = PlatformUtil.GetExecutableDirectory();
         ModdingMetadata.ToolName = "G3MTool";
         ModdingMetadata.ToolVersion = AppVersionService.Version;
@@ -83,6 +89,27 @@ internal static class Program
         }
         return exitCode;
     }
+
+#if MOBILE
+    // The runtime takes Android's own libssl first, which lacks what it needs, and ends the process. Termux has the right one.
+    // Loading it here is enough: the runtime then finds it by name.
+    private static void UseTermuxOpenSsl()
+    {
+        var folder = Path.Combine(Environment.GetEnvironmentVariable("PREFIX") ?? "/data/data/com.termux/files/usr", "lib");
+        foreach (var version in (string[])["3", "4"])
+        {
+            if (!NativeLibrary.TryLoad(Path.Combine(folder, "libssl.so." + version), out _)) continue;
+            // The runtime reads the native environment, which Environment.SetEnvironmentVariable does not change.
+            _ = SetNativeVariable("DOTNET_OPENSSL_VERSION_OVERRIDE", version, 1);
+            return;
+        }
+        Console.Error.WriteLine("Warning: OpenSSL was not found, so patches and scripts will not work. In Termux, run: pkg install openssl");
+    }
+
+    [LibraryImport("libc", EntryPoint = "setenv", StringMarshalling = StringMarshalling.Utf8)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static partial int SetNativeVariable(string name, string value, int overwrite);
+#endif
 
     // Names in data files are often not ASCII, and a reader of the pipe such as G3M decodes UTF-8. The console code page
     // would turn them into question marks. Only the writers change, so the code page of the user's console stays as it is.

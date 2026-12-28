@@ -19,7 +19,8 @@
 
     <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
         <SelfContained>true</SelfContained>
-        <PublishSingleFile>true</PublishSingleFile>
+        <!-- there is no single-file host for Android -->
+        <PublishSingleFile Condition="!$(RuntimeIdentifier.StartsWith('linux-bionic'))">true</PublishSingleFile>
         <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
@@ -36,6 +37,7 @@
         <InternalsVisibleTo Include="G3MToolCLI.Tests" />
         <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" />
         <PackageReference Include="System.CommandLine" Version="3.0.1" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))" />
     </ItemGroup>
 
     <ItemGroup>
