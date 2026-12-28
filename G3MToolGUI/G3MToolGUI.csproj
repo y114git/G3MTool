@@ -10,7 +10,7 @@
     <AssemblyTitle>G3MTool</AssemblyTitle>
     <ProductName>G3MTool</ProductName>
     <ApplicationIcon>Assets\icons\G3MTool_icon.ico</ApplicationIcon>
-    <Version>1.0.10</Version>
+    <Version>1.1.0</Version>
     <AssemblyVersion>1.0.10.0</AssemblyVersion>
     <FileVersion>1.0.10.0</FileVersion>
     <InformationalVersion>1.0.10</InformationalVersion>

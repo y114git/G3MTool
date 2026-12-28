@@ -17,7 +17,8 @@
     <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Shared)G3MToolGUI.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+'))</Version>
     <ApplicationId>io.github.y114git.g3mtool</ApplicationId>
     <ApplicationTitle>G3MTool</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
+    <!-- 1.2.3 becomes 10203: a phone installs an update only when this number is higher. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Major), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Minor), 100)), $([System.Version]::Parse('$(Version)').Build)))))</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64;android-x64</RuntimeIdentifiers>

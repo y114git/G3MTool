@@ -5,13 +5,14 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/CLI-1.3.10-3F8F3F?style=for-the-badge" alt="G3MTool CLI 1.3.10">
-  <img src="https://img.shields.io/badge/GUI-1.0.10-3F8F3F?style=for-the-badge" alt="G3MTool GUI 1.0.10">
+  <img src="https://img.shields.io/badge/CLI-1.4.0-3F8F3F?style=for-the-badge" alt="G3MTool CLI 1.4.0">
+  <img src="https://img.shields.io/badge/GUI-1.1.0-3F8F3F?style=for-the-badge" alt="G3MTool GUI 1.1.0">
   <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Avalonia-12-8B44AC?style=for-the-badge" alt="Avalonia 12">
   <a href="https://github.com/y114git/G3MTool/releases"><img src="https://img.shields.io/github/downloads/y114git/G3MTool/total?style=for-the-badge" alt="Total downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/y114git/G3MTool?style=for-the-badge" alt="License"></a>
   <img src="https://img.shields.io/badge/Desktop-Windows%20%7C%20macOS%20%7C%20Linux-4B5563?style=for-the-badge" alt="Desktop platforms">
+  <img src="https://img.shields.io/badge/Mobile-Android%208%2B-4B5563?style=for-the-badge" alt="Android 8 and newer">
 </p>
 
 <h1 align="center">G3MTool</h1>
@@ -47,6 +48,20 @@ G3MTool provides command-line and graphical front ends for G3MLib. Both work wit
 Release archives contain one self-contained executable plus the required license notices. Choose the archive matching both the application and your operating system/architecture.
 
 Supported data-file extensions are `.win`, `.ios`, `.droid`, and `.unx`.
+
+## Android
+
+Phones and tablets with Android 8 or newer run both applications. Take the `Android-arm64` file on a phone or tablet, or `Android-x64` on a device or emulator with an Intel or AMD processor.
+
+- **GUI:** open `G3MTool-GUI-Android-arm64-<version>.apk` on the device and allow installing from that source. The first start asks for access to all files, so the app can read and write your data files and patches.
+- **CLI:** install [Termux](https://github.com/termux/termux-app), run `termux-setup-storage` and unpack the zip in the Termux home folder:
+
+```bash
+unzip ~/storage/downloads/G3MTool-CLI-Android-arm64-<version>.zip -d ~/g3mtool
+~/g3mtool/G3MTool/G3MTool --version
+```
+
+Xdelta patches run without the xdelta program there, so patches with FGK compression are refused and `execute xdelta` needs `--xdelta-path`.
 
 ## A Closer Look
 
@@ -236,7 +251,11 @@ dotnet publish G3MToolCLI -c Release -r <runtime>
 dotnet publish G3MToolGUI -c Release -r <runtime>
 ```
 
-Common runtimes: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`.
+Common runtimes: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`, and `linux-bionic-arm64` or `linux-bionic-x64` for the CLI in Termux. The Android app needs the Android workload (`dotnet workload install android`):
+
+```bash
+dotnet build G3MToolGUI.Android -c Release -p:RuntimeIdentifier=android-arm64
+```
 
 The `Build and Release G3MTool` workflow is manual. It can build CLI, GUI, or both; publishing is optional. When publishing, its tag defaults to the current UTC date in `YYYY.MM.DD` form, unless a custom tag is supplied.
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.4.0] - Unreleased
+
+### Added
+
+- G3MTool runs on Android in Termux, with a zip for ARM (`Android-arm64`) and one for Intel processors (`Android-x64`). Patches, merges, compares, scripts and xdelta patches work as on a computer. Xdelta patches that use FGK compression are refused there, and `execute xdelta` needs `--xdelta-path`.
+
+### Changed
+
+- Updated to G3MLib 1.2.0: a compare or patch no longer lists every sprite and sound as changed when the files next to a data file are missing, copied scripts and objects work in the game, and calls to a script reach a function that a mod adds to it later.
+- `ImportRooms.csx` and `ExportRooms.csx` keep the effects of room layers and filters.
+
+### Fixed
+
+- A bundled script that fails says why without `--verbose`.
+- `ImportSprites.csx` keeps the size and margins of frames and imports them in the same order on every system.
+- Xdelta patches work with file names and folders in any language and with long paths on Windows.
+
 ## [1.3.10] - 2026-12-11
 
 ### Changed
