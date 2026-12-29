@@ -27,14 +27,15 @@ public sealed partial class MainWindow
 
     private async Task StartUpdatesAsync()
     {
+#if !ANDROID
+        UpdateInstaller.CleanUp(); // before anything can fail: it also notes which program is installed
+#endif
         try
         {
             if (File.Exists(SettingsFile)) _updates = JsonSerializer.Deserialize<UpdateSettings>(await File.ReadAllTextAsync(SettingsFile)) ?? new();
 #if ANDROID
             if (Directory.Exists(ApkFolder))
                 foreach (var file in Directory.GetFiles(ApkFolder, "*.apk")) File.Delete(file);
-#else
-            UpdateInstaller.CleanUp();
 #endif
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
