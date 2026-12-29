@@ -129,7 +129,12 @@ public sealed class MainWindowTests : IDisposable
                 Assert.Same(startFolder, saveOptions.SuggestedStartLocation); // the folder of the earlier pick
                 Assert.Equal(paths[0], Control<TextBox>("PrimaryPathBox").Text);
                 cancelSave = true;
+                Control<TextBox>("OriginalPathBox").Text = "demo.zip(marker)";
                 Click("PrimaryBrowseButton");
+                Assert.Equal("merged.win", saveOptions.SuggestedFileName);
+                Control<TextBox>("OriginalPathBox").Text = "demo.zip(marker)/assets/game.droid";
+                Click("PrimaryBrowseButton");
+                Assert.Equal("merged.droid", saveOptions.SuggestedFileName);
                 Assert.Equal(paths[0], Control<TextBox>("PrimaryPathBox").Text);
 
                 Batch(true);

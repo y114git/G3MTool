@@ -30,12 +30,19 @@ public sealed partial class MainWindow
         }
         if (operation == ModdingOperation.MergePatches)
         {
-            var extension = ArchivePaths.IsArchive(OriginalPathBox.Text ?? "") ? ".win" : Path.GetExtension(OriginalPathBox.Text);
-            PrimaryPathBox.Text = await SavePathAsync("Choose merged data output", "merged" + (string.IsNullOrEmpty(extension) ? ".win" : extension)) ?? PrimaryPathBox.Text;
+            PrimaryPathBox.Text = await SavePathAsync("Choose merged data output", MergedName(OriginalPathBox.Text ?? "")) ?? PrimaryPathBox.Text;
             return;
         }
 
         PrimaryPathBox.Text = await PickFileAsync("Choose input file") ?? PrimaryPathBox.Text;
+    }
+
+    private static string MergedName(string path)
+    {
+        var extension = Path.GetExtension(path);
+        if (extension.Length == 0 || ArchivePaths.OuterArchive(path, output: true) is not null && !ArchivePaths.IsDataFileName(path))
+            return "merged.win";
+        return "merged" + extension;
     }
 
     private void BrowseAdditional(object? sender, RoutedEventArgs e) => Observe(BrowseAdditionalAsync());
