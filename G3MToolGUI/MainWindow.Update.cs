@@ -153,7 +153,9 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
+#if !ANDROID
             if (_installing && !IsVisible) Show();
+#endif
             if (!_isRunning && (!startup || _installing || e is UpdateException { Error: UpdateError.Unverified })) ProgressText.Text = "Update failed: " + e.Message;
             AddLog(new ModdingLogMessage { Level = ModdingLogLevel.Error, Message = "Update failed: " + e.Message });
         }
