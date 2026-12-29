@@ -17,8 +17,9 @@
     <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Shared)G3MToolGUI.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+'))</Version>
     <ApplicationId>space.y114.g3mtool</ApplicationId>
     <ApplicationTitle>G3MTool</ApplicationTitle>
-    <!-- 1.2.3 becomes 10203: a phone installs an update only when this number is higher. -->
-    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Major), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Minor), 100)), $([System.Version]::Parse('$(Version)').Build)))))</ApplicationVersion>
+    <!-- 1.2.3 becomes 10203: a phone installs an update when this number is equal or higher. -->
+    <NumericVersion>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+\.\d+\.\d+'))</NumericVersion>
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(NumericVersion)').Major), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(NumericVersion)').Minor), 100)), $([System.Version]::Parse('$(NumericVersion)').Build)))))</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
