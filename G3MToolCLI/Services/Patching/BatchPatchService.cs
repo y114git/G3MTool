@@ -75,13 +75,13 @@ internal static class BatchPatchService
         return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, Name(input) + extension), "create", [options.CreateXdelta, options.IncludeXdeltaFallback], options.CancellationToken), inputs.Count, options, CreateAsync);
     }
 
-    public static async Task<BatchResult> MergeBatchAsync(IReadOnlyList<string> setSpecs, BatchOptions options)
+    public static async Task<BatchResult> MergeBatchAsync(IReadOnlyList<IReadOnlyList<string>> sets, BatchOptions options)
     {
-        try { return await MergeBatchCoreAsync(setSpecs, options); }
-        catch (OperationCanceledException) when (options.ReturnOnCancel) { return new BatchResult { Cancelled = true, Total = setSpecs.Count }; }
+        try { return await MergeBatchCoreAsync(sets, options); }
+        catch (OperationCanceledException) when (options.ReturnOnCancel) { return new BatchResult { Cancelled = true, Total = sets.Count }; }
     }
 
-    private static async Task<BatchResult> MergeBatchCoreAsync(IReadOnlyList<string> setSpecs, BatchOptions options)
+    private static async Task<BatchResult> MergeBatchCoreAsync(IReadOnlyList<IReadOnlyList<string>> specifications, BatchOptions options)
     {
         ValidateOriginal(options.OriginalPath);
         var applyDirectory = string.IsNullOrWhiteSpace(options.ApplyDir) ? Directory.GetCurrentDirectory() : Path.GetFullPath(options.ApplyDir);
@@ -89,7 +89,7 @@ internal static class BatchPatchService
         var patchDirectory = string.IsNullOrWhiteSpace(options.OutDir) ? null : Path.GetFullPath(options.OutDir);
         if (patchDirectory is not null) Directory.CreateDirectory(patchDirectory);
 
-        List<string[]> sets = [.. ParseSets(setSpecs).Select(paths => NormalizeFiles(paths, "merge patch").ToArray())];
+        List<string[]> sets = [.. CheckSets(specifications).Select(paths => NormalizeFiles(paths, "merge patch").ToArray())];
         var hashes = await HashAsync([options.OriginalPath, .. sets.SelectMany(set => set)], options.CancellationToken);
         var originalHash = hashes[Path.GetFullPath(options.OriginalPath)];
         var jobs = new List<Job>(sets.Count);
@@ -263,16 +263,15 @@ internal static class BatchPatchService
         return result;
     }
 
-    private static List<string[]> ParseSets(IReadOnlyList<string> specifications)
+    private static IReadOnlyList<IReadOnlyList<string>> CheckSets(IReadOnlyList<IReadOnlyList<string>> sets)
     {
-        if (specifications.Count == 0) throw new ArgumentException("At least one merge set is required.");
-        return [.. specifications.Select(specification =>
+        if (sets.Count == 0) throw new ArgumentException("At least one merge set is required.");
+        foreach (var paths in sets)
         {
-            if (specification.Contains(';', StringComparison.Ordinal)) throw new ArgumentException("Merge sets use comma separators only; semicolons are not supported.");
-            var paths = specification.Split(',', StringSplitOptions.TrimEntries);
-            if (paths.Length < 2 || paths.Any(string.IsNullOrEmpty)) throw new ArgumentException("Each merge set must contain at least two paths.");
-            return paths;
-        })];
+            if (paths.Count < 2 && paths.Any(path => path.Contains(';', StringComparison.Ordinal))) throw new ArgumentException("Merge sets use comma separators only; semicolons are not supported.");
+            if (paths.Count < 2 || paths.Any(string.IsNullOrEmpty)) throw new ArgumentException("Each merge set must contain at least two paths.");
+        }
+        return sets;
     }
 
     private static List<string> NormalizeFiles(IEnumerable<string> paths, string label)

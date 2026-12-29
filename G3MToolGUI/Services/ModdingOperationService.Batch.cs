@@ -28,9 +28,7 @@ public sealed partial class ModdingOperationService
         var error = RequireFile(request.OriginalPath, "Original data file") ?? (request.InputPaths.Count == 0 ? "Enter at least one merge set." : null) ?? RequireDirectory(request.PrimaryPath) ?? string.Empty;
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
         LogService.SetOperation("Merging patch batches");
-        // A trailing comma or blank entry in a set line is not a patch; the CLI keeps its stricter parsing.
-        string[] sets = [.. request.InputPaths.Select(line => string.Join(',', line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))).Where(line => line.Length != 0)];
-        return Describe(await BatchPatchService.MergeBatchAsync(sets, BatchOptions(request, EmptyToNull(request.OutputPath), request.PrimaryPath, cancellationToken)));
+        return Describe(await BatchPatchService.MergeBatchAsync(request.MergeSets, BatchOptions(request, EmptyToNull(request.OutputPath), request.PrimaryPath, cancellationToken)));
     }
 
     private BatchOptions BatchOptions(ModdingOperationRequest request, string? outDir, string? applyDir, CancellationToken cancellationToken) => new()

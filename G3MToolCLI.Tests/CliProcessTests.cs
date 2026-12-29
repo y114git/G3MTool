@@ -6,7 +6,7 @@ using G3MLib.DataFile.Models;
 
 namespace G3MToolCLI.Tests;
 
-public sealed class CliProcessTests
+public sealed partial class CliProcessTests
 {
     [Fact]
     public async Task RelativeScriptPathsSupportNestedScriptsAndRejectEscapes()

@@ -1,6 +1,6 @@
 using System.CommandLine;
+using System.Security.Cryptography;
 using System.Text;
-using G3MLib.Packages;
 using G3MToolCLI.Services.Logging;
 
 namespace G3MToolCLI.Services.Application;
@@ -9,6 +9,7 @@ namespace G3MToolCLI.Services.Application;
 internal static class CliPaths
 {
     private const string KeyPasswordVariable = "G3MTOOL_KEY_PASSWORD";
+    private const string EntryPasswordVariable = "G3MTOOL_KEY_ENTRY_PASSWORD";
 
     public static readonly Option<string?> KeyOption = new("--key") { Description = "Key file that signs an APK output (.p12, .pfx, .jks, .keystore or .pem). Default: a local key made once", Recursive = true };
     public static readonly Option<string?> KeyAliasOption = new("--key-alias") { Description = "Key to use from the key file. Default: the first one", Recursive = true };
@@ -31,21 +32,25 @@ internal static class CliPaths
     /// <summary>Prints the typed paths instead of the temporary ones until the returned scope ends.</summary>
     public static IDisposable ShowTypedPaths(this ToolPaths paths) => new Scope(paths);
 
-    private static string SigningKey()
+    private static string SigningKey(ToolPaths paths)
     {
         if (s_key is null)
         {
             LogService.Warning(ToolPaths.LocalKeyWarning);
             return ToolPaths.LocalSigningKey();
         }
+        var key = s_key;
         var password = s_keyPassword ?? Environment.GetEnvironmentVariable(KeyPasswordVariable);
+        var entryPassword = Environment.GetEnvironmentVariable(EntryPasswordVariable);
+        string Open(string? storePassword) => paths.KeyPem(key, storePassword, s_keyAlias ?? "", entryPassword, alias =>
+            Prompt($"Password of the key {alias}: ") ?? throw new InvalidOperationException($"The key {alias} has its own password. Set {EntryPasswordVariable}."));
         try
         {
-            return ApkPackage.KeyPem(s_key, password, s_keyAlias ?? "");
+            return Open(password);
         }
-        catch (Exception) when (password is null && !Console.IsInputRedirected)
+        catch (CryptographicException) when (password is null && !Console.IsInputRedirected)
         {
-            return ApkPackage.KeyPem(s_key, Prompt("Password of the signing key: "), s_keyAlias ?? "");
+            return Open(Prompt("Password of the signing key: "));
         }
     }
 

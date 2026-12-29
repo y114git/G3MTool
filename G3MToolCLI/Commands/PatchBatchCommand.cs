@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MLib.Packages;
 using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Patching;
 
@@ -136,7 +137,7 @@ internal static class PatchBatchCommand
         {
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
-            var sets = (parseResult.GetValue(setsArg) ?? []).Select(set => string.Join(',', set.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(paths.Patch))).ToArray();
+            var sets = (parseResult.GetValue(setsArg) ?? []).Select(set => (IReadOnlyList<string>)[.. ArchivePaths.SplitList(set).Select(paths.Patch)]).ToList();
             var result = await BatchPatchService.MergeBatchAsync(sets, new BatchOptions
             {
                 Host = CliBatchHost.Create(),

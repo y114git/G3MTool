@@ -12,9 +12,10 @@ public sealed partial class ModdingOperationService
 
     private ToolPaths CreatePaths(ModdingOperationRequest request, CancellationToken cancellationToken) => new(
         name => _interaction?.Password?.Invoke(name),
-        () =>
+        paths =>
         {
-            if (request.KeyPath.Length != 0) return ApkPackage.KeyPem(request.KeyPath, request.KeyPassword, request.KeyAlias);
+            if (request.KeyPath.Length != 0)
+                return paths.KeyPem(request.KeyPath, request.KeyPassword, request.KeyAlias, null, alias => _interaction?.Password?.Invoke("key " + alias));
             LogService.Warning(ToolPaths.LocalKeyWarning);
             return ToolPaths.LocalSigningKey();
         },
@@ -24,25 +25,27 @@ public sealed partial class ModdingOperationService
     private static ModdingOperationRequest Resolve(ModdingOperationRequest request, ToolPaths paths)
     {
         var operation = request.Operation;
-        if (operation is ModdingOperation.RunProgram or ModdingOperation.RunXDelta) return request;
+        ToolPaths.RequireDiskPath(request.CacheDirectory, "The cache folder");
+        ToolPaths.RequireDiskPath(request.XDeltaPath, "The xdelta program");
+        if (operation == ModdingOperation.RunProgram) return request;
+        if (operation == ModdingOperation.RunXDelta) return new() { Operation = operation, InputPaths = paths.XDeltaArguments([.. request.InputPaths]), XDeltaPath = request.XDeltaPath };
         var xdelta = operation is ModdingOperation.CreateXDelta or ModdingOperation.ApplyXDelta;
         static string Optional(string path, Func<string, string> resolve) => path.Length == 0 ? path : resolve(path);
 
         var original = Optional(request.OriginalPath, xdelta ? paths.Raw : paths.Data);
         var primary = Optional(request.PrimaryPath, operation switch
         {
+            ModdingOperation.ValidatePatch => paths.Raw,
             ModdingOperation.MergePatches => paths.DataOutput,
             ModdingOperation.BatchMerge => paths.FolderOutput,
             ModdingOperation.RunScript or ModdingOperation.CreateXDelta or ModdingOperation.ApplyXDelta => paths.Raw,
-            // A .zip that exists is a patch, also a broken one.
-            ModdingOperation.Inspect => path => File.Exists(path) && IsPatchExtension(Path.GetExtension(path)) ? path : paths.Data(path),
             _ => paths.Patch
         });
         IReadOnlyList<string> inputs = operation switch
         {
             // The first argument of a script is its input folder.
             ModdingOperation.RunScript => [.. request.InputPaths.Select((argument, index) => index == 0 && ArchivePaths.IsArchivePath(argument) ? paths.Folder(argument) : argument)],
-            ModdingOperation.BatchMerge => [.. request.InputPaths.Select(set => string.Join(',', set.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(paths.Patch)))],
+            ModdingOperation.BatchMerge => request.InputPaths,
             _ => [.. request.InputPaths.Select(paths.Patch)]
         };
         var output = Optional(request.OutputPath, operation switch
@@ -60,6 +63,9 @@ public sealed partial class ModdingOperationService
         return new()
         {
             Operation = operation,
+            // A trailing comma or blank entry in a set line is not a patch; the CLI keeps its stricter parsing.
+            MergeSets = operation != ModdingOperation.BatchMerge ? [] :
+                [.. request.InputPaths.Select(line => (IReadOnlyList<string>)[.. ArchivePaths.SplitList(line).Where(item => item.Length != 0).Select(paths.Patch)]).Where(set => set.Count != 0)],
             OriginalPath = original,
             PrimaryPath = primary,
             InputPaths = inputs,

@@ -19,7 +19,7 @@ internal static class PatchValidateCommand
         {
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
-            var patch = new FileInfo(paths.Patch(parseResult.GetRequiredValue(patchArg).ToString()));
+            var patch = new FileInfo(paths.Raw(parseResult.GetRequiredValue(patchArg).ToString()));
             var data = parseResult.GetValue(dataOption) is { } file ? new FileInfo(paths.Data(file.ToString())) : null;
             var cacheDir = parseResult.GetValue(cacheOption);
             if (!Program.JsonOutput)

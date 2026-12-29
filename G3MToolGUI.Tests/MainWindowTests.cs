@@ -209,7 +209,8 @@ public sealed class MainWindowTests : IDisposable
                 void Click(string name) => window.OwnedWindows[0].GetVisualDescendants().OfType<Button>()
                     .Single(button => button.Name == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-                var entry = Show("ShowEntryChoiceAsync", (IReadOnlyList<string>)["data.win", "game.droid"]);
+                string[] entries = ["data.win", "game.droid"];
+                var entry = Show("ShowEntryChoiceAsync", [entries]);
                 window.OwnedWindows[0].GetVisualDescendants().OfType<ListBox>().Single().SelectedIndex = 1;
                 Click("EntryAccept");
                 Assert.Equal("game.droid", await entry);

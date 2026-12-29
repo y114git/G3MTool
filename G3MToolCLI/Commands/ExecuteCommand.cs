@@ -104,11 +104,14 @@ public static class ExecuteCommand
     {
         string? error;
         string? text = null;
+        using var paths = CliPaths.Create();
+        using var shown = paths.ShowTypedPaths();
         try
         {
-            var result = await XDeltaFile.Service(EmbeddedXDeltaPathProvider.ResolveProgram()).ExecuteRawAsync(args, Program.Cancellation);
+            var result = await XDeltaFile.Service(EmbeddedXDeltaPathProvider.ResolveProgram()).ExecuteRawAsync(paths.XDeltaArguments(args), Program.Cancellation);
             error = result.Success ? null : result.Error;
             text = result.Output;
+            if (error is null) await paths.CommitAsync();
         }
         catch (InvalidOperationException exception)
         {

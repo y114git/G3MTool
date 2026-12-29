@@ -184,12 +184,20 @@ internal static partial class Program
     private static async Task<int> InvokeAsync(RootCommand rootCommand, string[] args, Option<bool> verboseOption, Option<string?> logOption, Option<bool> jsonOption, Option<string?> xdeltaPathOption)
     {
         var parseResult = rootCommand.Parse(args);
-        CliPaths.Configure(parseResult);
-        // The parser repeats what was typed, which may hold an archive password.
-        if (parseResult.Errors.Any(error => ArchivePaths.Mask(error.Message) != error.Message))
+        // The parser repeats what was typed, which may hold a password.
+        if (parseResult.Errors.Count > 0)
         {
-            foreach (var error in parseResult.Errors) await Console.Error.WriteLineAsync(ArchivePaths.Mask(error.Message));
-            return 1;
+            var secrets = OptionValues(args, "--key-password").ToList();
+            var shown = parseResult.Errors.Select(error => secrets.Aggregate(ArchivePaths.Mask(error.Message), (text, secret) => text.Replace(secret, "***", StringComparison.Ordinal))).ToList();
+            if (secrets.Count > 0 || !shown.SequenceEqual(parseResult.Errors.Select(error => error.Message)))
+            {
+                foreach (var message in shown) await Console.Error.WriteLineAsync(message);
+                return 1;
+            }
+        }
+        else
+        {
+            CliPaths.Configure(parseResult);
         }
         LogService.Verbose = parseResult.GetValue(verboseOption);
         JsonOutput = parseResult.GetValue(jsonOption);
@@ -203,6 +211,17 @@ internal static partial class Program
         if (parseResult.Action is not HelpAction && TopLevelCommandName(parseResult) is "patch" or "xpatch" or "execute" or "diff")
         {
             EmbeddedXDeltaPathProvider.TryConfigure();
+        }
+        try
+        {
+            // These are used where they are named; inside an archive they would become folders that spell out its password.
+            foreach (var name in (string[])["--log", "-l", "--cache", "--xdelta-path"])
+                foreach (var value in OptionValues(args, name)) ToolPaths.RequireDiskPath(value, name);
+        }
+        catch (InvalidDataException exception)
+        {
+            PatchCommand.WriteErrorJsonOrText(CommandPath(parseResult), exception.Message);
+            return 1;
         }
         LogService.SetFileLogging(ResolveLogPath(parseResult.CommandResult.Command.Name, parseResult.GetValue(logOption)));
         using var cancellation = new CancellationTokenSource();
@@ -233,6 +252,17 @@ internal static partial class Program
         {
             s_cancellation = null;
             LogService.Shutdown();
+        }
+    }
+
+    // What follows an option in the command line, before "--" hands the rest to another program.
+    private static IEnumerable<string> OptionValues(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length && args[i] != "--"; i++)
+        {
+            if (args[i] == name && i + 1 < args.Length) yield return args[i + 1];
+            else if (args[i].StartsWith(name, StringComparison.Ordinal) && args[i].Length > name.Length && args[i][name.Length] is '=' or ':')
+                yield return args[i][(name.Length + 1)..];
         }
     }
 

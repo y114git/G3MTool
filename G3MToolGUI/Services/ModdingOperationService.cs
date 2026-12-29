@@ -26,6 +26,8 @@ public sealed class ModdingOperationRequest
     public string OriginalPath { get; init; } = string.Empty;
     public string PrimaryPath { get; init; } = string.Empty;
     public IReadOnlyList<string> InputPaths { get; init; } = [];
+    /// <summary>The files of each merge set, filled from the set lines before a batch merge runs.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> MergeSets { get; init; } = [];
     public string OutputPath { get; init; } = string.Empty;
     public string CacheDirectory { get; init; } = string.Empty;
     public string XDeltaPath { get; init; } = string.Empty;

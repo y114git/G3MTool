@@ -31,9 +31,7 @@ public static class InfoCommand
         {
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
-            var typed = parseResult.GetRequiredValue(targetArg).ToString();
-            // A .zip that exists is a patch, also a broken one whose content is listed.
-            var target = new FileInfo(File.Exists(typed) && IsPatchExtension(Path.GetExtension(typed)) ? typed : paths.Data(typed));
+            var target = new FileInfo(paths.Patch(parseResult.GetRequiredValue(targetArg).ToString()));
             var verbose = parseResult.GetValue(verboseOption);
             var cacheDir = parseResult.GetValue(cacheOption);
             var jsonOutput = Program.JsonOutput;
