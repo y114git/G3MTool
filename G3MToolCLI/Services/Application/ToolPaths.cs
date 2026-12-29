@@ -56,8 +56,9 @@ internal sealed class ToolPaths : IDisposable
         if (!ArchivePaths.IsArchivePath(input)) return null;
         var folder = Path.GetFullPath(input);
         do folder = Path.GetDirectoryName(folder);
-        while (!Directory.Exists(folder));
-        return Path.Combine(folder, name);
+        while (folder is not null && !Directory.Exists(folder));
+        // Nothing is left of the path when its drive went away meanwhile.
+        return Path.Combine(folder ?? throw new DirectoryNotFoundException($"The folder of {ArchivePaths.Mask(input)} is gone."), name);
     }
 
     public static string? MergeBesideArchive(string original) =>
