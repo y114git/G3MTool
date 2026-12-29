@@ -8,7 +8,7 @@
     <Image Source="avares://G3MToolGUI/Assets/images/G3MTool_bg.png" Stretch="Fill" Opacity="0.18" IsHitTestVisible="False" />
     <Grid RowDefinitions="Auto,*" Margin="24,16,24,16">
       <Grid Name="TopBar">
-        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="2">
+        <StackPanel Name="UpdateLinks" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="2">
           <TextBlock Name="BuildVersionText" Classes="muted" FontSize="12" />
           <Button Name="UpdatesButton" Classes="website" Click="ShowUpdates"><TextBlock Text="Updates" FontSize="12" TextDecorations="Underline" /></Button>
           <StackPanel Orientation="Horizontal" Spacing="0">
@@ -27,9 +27,9 @@
 
       <ScrollViewer Name="ContentScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Margin="0,12,0,0">
         <StackPanel Spacing="12">
-          <Grid Name="PageHeader" ColumnDefinitions="*,Auto">
+          <Grid Name="PageHeader" ColumnSpacing="8" ColumnDefinitions="*,Auto">
             <StackPanel Spacing="4">
-              <TextBlock Name="PageTitle" Text="Create a patch" FontSize="30" FontWeight="SemiBold" />
+              <TextBlock Name="PageTitle" TextWrapping="Wrap" Text="Create a patch" FontSize="30" FontWeight="SemiBold" />
               <TextBlock Name="PageDescription" Text="Turn a modified data file, patch, XDelta file, or script into a portable G3M patch." Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -75,14 +75,14 @@
 
               <TextBlock Name="OptionsLabel" Grid.Row="6" Text="Options" VerticalAlignment="Top" FontWeight="SemiBold" />
               <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Spacing="2">
-                <WrapPanel Name="InputOptionsPanel" Orientation="Horizontal" ItemHeight="28" ItemWidth="205">
+                <WrapPanel Name="InputOptionsPanel" Orientation="Horizontal" ItemSpacing="8" LineSpacing="4">
                   <CheckBox Name="BatchModeCheck" Content="Batch mode" Click="BatchModeChanged" />
                   <CheckBox Name="XDeltaFallbackCheck" Content="Use XDelta fallback" />
                   <CheckBox Name="CreateXDeltaCheck" Content="Create XDelta output" />
                   <CheckBox Name="ContinueOnErrorCheck" Content="Continue after errors" />
                   <CheckBox Name="FullListingCheck" Content="Full resource listing" />
                 </WrapPanel>
-                <WrapPanel Name="MergeOptionsPanel" Orientation="Horizontal" ItemHeight="28" ItemWidth="205">
+                <WrapPanel Name="MergeOptionsPanel" Orientation="Horizontal" ItemSpacing="8" LineSpacing="4">
                   <CheckBox Name="CodeMergeCheck" Content="Merge GML code" />
                   <CheckBox Name="PropertiesMergeCheck" Content="Merge JSON properties" />
                   <CheckBox Name="SequentialMergeCheck" Content="Low-memory merge" />
@@ -119,17 +119,19 @@
           </Border>
 
           <Border Name="ActivityCard" Classes="card" Padding="14">
-            <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,Auto,Auto,Auto">
-              <TextBlock Text="Activity" FontSize="16" FontWeight="SemiBold" />
-              <Button Name="ExpandLogsButton" Grid.Column="1" Click="ToggleLogs">Expand</Button>
-              <Button Grid.Column="2" Click="SaveLog" Padding="10,5" Margin="8,0,0,0">Save</Button>
-              <Button Grid.Column="3" Click="ClearLog" Padding="10,5" Margin="8,0,0,0">Clear</Button>
-              <Grid Grid.Row="1" Grid.ColumnSpan="4" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
-                <TextBlock Name="ProgressText" Text="Waiting for an operation." Classes="muted" Margin="0,0,12,0" VerticalAlignment="Center" />
+            <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,Auto">
+              <TextBlock Text="Activity" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <WrapPanel Name="ActivityActions" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
+                <Button Name="ExpandLogsButton" Click="ToggleLogs">Expand</Button>
+                <Button Click="SaveLog">Save</Button>
+                <Button Click="ClearLog">Clear</Button>
+              </WrapPanel>
+              <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+                <TextBlock Name="ProgressText" TextWrapping="Wrap" Text="Waiting for an operation." Classes="muted" Margin="0,0,12,0" VerticalAlignment="Center" />
                 <ProgressBar Name="OperationProgress" Grid.Column="1" Minimum="0" Maximum="100" Value="0" Margin="0,0,12,0" VerticalAlignment="Center" />
                 <TextBlock Name="ProgressPercentText" Grid.Column="2" Text="0%" Classes="accent" FontWeight="SemiBold" VerticalAlignment="Center" />
               </Grid>
-              <Border Name="LogPanel" Grid.Row="2" Grid.ColumnSpan="4" Background="#CC171717" BorderBrush="#70616B78" BorderThickness="2" CornerRadius="5" Height="110" Margin="0,10,0,0">
+              <Border Name="LogPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="#CC171717" BorderBrush="#70616B78" BorderThickness="2" CornerRadius="5" Height="110" Margin="0,10,0,0">
                 <ScrollViewer Name="LogScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                   <SelectableTextBlock Name="LogBox" Padding="10,7" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" />
                 </ScrollViewer>

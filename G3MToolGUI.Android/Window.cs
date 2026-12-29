@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace G3MToolGUI;
 
@@ -20,6 +21,15 @@ public class Window : ContentControl
     private Border? _layer;
 
     protected override Type StyleKeyOverride => typeof(ContentControl);
+
+    private static IBrush ThemeBrush(string key) => Application.Current?.FindResource(key) as IBrush
+        ?? throw new InvalidOperationException($"Missing brush: {key}");
+
+    public Window()
+    {
+        Foreground = ThemeBrush("TextBrush");
+        FontSize = 14 * Math.Clamp(AndroidDevice.Activity.Resources?.Configuration?.FontScale ?? 1, 1, 1.3);
+    }
 
     public string? Title { get; set; }
     public SizeToContent SizeToContent { get; set; }
@@ -47,7 +57,7 @@ public class Window : ContentControl
         }
 
 #pragma warning disable CA2000 // the main window lives as long as the app
-        var screen = new Panel { Background = new SolidColorBrush(Color.Parse("#282828")), Children = { new MainWindow() } };
+        var screen = new Panel { Background = ThemeBrush("WindowBackgroundBrush"), Children = { new MainWindow() } };
 #pragma warning restore CA2000
         var window = (MainWindow)screen.Children[0];
         window.Loaded += window.StartUpdates;
@@ -69,6 +79,7 @@ public class Window : ContentControl
 
     public async Task<TResult?> ShowDialog<TResult>(Window owner)
     {
+        Tapped += TouchTarget.OnTapped;
         _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
         // The width the desktop code asks for bounds the card: it is wider than a phone.
         var width = Width;
@@ -78,7 +89,7 @@ public class Window : ContentControl
         Border card = new()
         {
             Classes = { "card" },
-            Background = new SolidColorBrush(Color.Parse("#222222")),
+            Background = ThemeBrush("WindowBackgroundBrush"),
             Padding = default,
             MaxWidth = width,
             Margin = new Thickness(16),
@@ -87,9 +98,19 @@ public class Window : ContentControl
         };
         // The dim keeps taps off the page under it.
         _layer = new Border { Background = new SolidColorBrush(Colors.Black, 0.55), Child = card };
+        var focus = TopLevel.GetTopLevel(owner)?.FocusManager?.GetFocusedElement();
+        var previous = s_screen?.Children.LastOrDefault() ?? owner;
+        previous.IsEnabled = false;
         s_screen?.Children.Add(_layer);
-        Dispatcher.UIThread.Post(() => Opened?.Invoke(this, EventArgs.Empty), DispatcherPriority.Loaded);
-        return await _result.Task is TResult value ? value : default;
+        Dispatcher.UIThread.Post(() =>
+        {
+            this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsDefault)?.Focus();
+            Opened?.Invoke(this, EventArgs.Empty);
+        }, DispatcherPriority.Loaded);
+        var result = await _result.Task;
+        previous.IsEnabled = true;
+        focus?.Focus();
+        return result is TResult value ? value : default;
     }
 
     // Keeps the page clear of the system bars, the camera cutout and the on-screen keyboard, and takes the back gesture.

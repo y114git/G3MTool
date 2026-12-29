@@ -15,6 +15,45 @@
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource G3MText}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource G3MMuted}" />
     <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#B89CA3AF" />
+    <!-- Keep the viewport the same size when a scroll bar appears. -->
+    <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="AllowAutoHide" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
+            <ScrollContentPresenter Name="PART_ContentPresenter"
+                                    Grid.Row="0" Grid.Column="0"
+                                    Background="{TemplateBinding Background}"
+                                    HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+                                    VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
+                                    HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+                                    VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+                                    Padding="{TemplateBinding Padding}"
+                                    ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
+              <ScrollContentPresenter.GestureRecognizers>
+                <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+                                         CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ContentPresenter}"
+                                         IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ContentPresenter}" />
+              </ScrollContentPresenter.GestureRecognizers>
+            </ScrollContentPresenter>
+            <Panel Name="PART_VerticalGutter" Grid.Row="0" Grid.Column="1">
+              <ScrollBar Name="PART_VerticalScrollBar" Margin="4,0,0,0" Orientation="Vertical" AllowAutoHide="False" />
+            </Panel>
+            <Panel Name="PART_HorizontalGutter" Grid.Row="1" Grid.Column="0">
+              <ScrollBar Name="PART_HorizontalScrollBar" Margin="0,4,0,0" Orientation="Horizontal" AllowAutoHide="False" />
+            </Panel>
+            <Panel Name="PART_ScrollBarsSeparator" Grid.Row="1" Grid.Column="1" Background="Transparent" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^[VerticalScrollBarVisibility=Auto] /template/ Panel#PART_VerticalGutter, ^[VerticalScrollBarVisibility=Visible] /template/ Panel#PART_VerticalGutter">
+        <Setter Property="MinWidth" Value="20" />
+      </Style>
+      <Style Selector="^[HorizontalScrollBarVisibility=Auto] /template/ Panel#PART_HorizontalGutter, ^[HorizontalScrollBarVisibility=Visible] /template/ Panel#PART_HorizontalGutter">
+        <Setter Property="MinHeight" Value="20" />
+      </Style>
+    </ControlTheme>
   </Styles.Resources>
 
   <Style Selector="Window">
@@ -22,6 +61,7 @@
     <Setter Property="FontFamily" Value="Segoe UI, Arial" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
+  <Style Selector="Grid > TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
   <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{StaticResource MutedBrush}" /></Style>
   <Style Selector="TextBlock.accent"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
   <Style Selector="Border.card">
@@ -75,6 +115,7 @@
       <Transitions><BrushTransition Property="BorderBrush" Duration="0:0:0.12" /></Transitions>
     </Setter>
   </Style>
+  <Style Selector="Grid > TextBox:empty"><Setter Property="TextWrapping" Value="Wrap" /></Style>
   <Style Selector="TextBox:focus"><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /></Style>
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="#CC171717" />
@@ -83,6 +124,7 @@
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="Padding" Value="10,7" />
   </Style>
+  <Style Selector="WrapPanel > CheckBox"><Setter Property="MinWidth" Value="197" /></Style>
   <Style Selector="CheckBox">
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Setter Property="BorderThickness" Value="2" />

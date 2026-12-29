@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window, IDisposable
             _cancellation?.Cancel();
         };
         SizeChanged += (_, _) => UpdateLogPanelHeight();
+        ActivityCard.SizeChanged += (_, e) => ProgressText.MaxWidth = Grid.GetColumnSpan(ProgressText) == 1 ? e.NewSize.Width / 2 : double.PositiveInfinity;
         PreparePhone();
     }
 

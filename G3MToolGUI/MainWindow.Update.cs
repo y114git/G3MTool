@@ -58,26 +58,19 @@ public sealed partial class MainWindow
     {
         var startup = new CheckBox { Content = "Check at startup", IsChecked = _updates.Startup };
         var prereleases = new CheckBox { Content = "Include prereleases", IsChecked = _updates.Prereleases };
-        var dialog = UpdateDialog(out var panel);
-        panel.Children.Add(startup);
-        panel.Children.Add(prereleases);
-        var check = new Button { Content = "Check for updates", IsDefault = true };
-        var save = new Button { Content = "Save", IsCancel = true };
-        check.Click += (_, _) => dialog.Close("check");
-        save.Click += (_, _) => dialog.Close("save");
-        panel.Children.Add(check);
-        panel.Children.Add(save);
+        var dialog = UpdateDialog("Cancel", "Save", "Check for updates", startup, prereleases);
         var choice = await dialog.ShowDialog<string>(this);
         if (choice is null) return;
         _updates = _updates with { Startup = startup.IsChecked == true, Prereleases = prereleases.IsChecked == true };
         await SaveUpdatesAsync();
-        if (choice == "check") await CheckAsync(false);
+        if (choice == "Check for updates") await CheckAsync(false);
     }
 
-    private static Window UpdateDialog(out StackPanel panel)
+    private static Window UpdateDialog(string cancel, string other, string primary, params Control[] content)
     {
-        panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 10 };
-        return new Window
+        var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        panel.Children.AddRange(content);
+        var dialog = new Window
         {
             Title = "G3MTool updates",
             Width = 400,
@@ -86,6 +79,26 @@ public sealed partial class MainWindow
             ShowInTaskbar = false,
             Content = new ScrollViewer { Content = panel }
         };
+        var row = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, ItemsAlignment = WrapPanelItemsAlignment.End };
+        foreach (var label in new[] { other, cancel, primary })
+        {
+            var button = new Button { Content = label, IsCancel = label == cancel, IsDefault = label == primary };
+            if (button.IsDefault) button.Classes.Add("primary");
+            button.Click += (_, _) => dialog.Close(button.IsCancel ? null : label);
+            row.Children.Add(button);
+        }
+        panel.Children.Add(row);
+        return dialog;
+    }
+
+    private static Window OfferDialog(string version, string current, bool phone)
+    {
+        var action = phone ? "Download the beta APK and open the Android installer?" : "Install and restart now?";
+        return UpdateDialog("Later", "Skip this version", "Update", new TextBlock
+        {
+            Text = $"G3MTool GUI {version} is available. You have {current}. {action}",
+            TextWrapping = TextWrapping.Wrap
+        });
     }
 
     private async Task CheckAsync(bool startup)
@@ -107,15 +120,7 @@ public sealed partial class MainWindow
                 return;
             }
             if (startup && _updates.Skipped == offer.Version.ToString()) return;
-            var dialog = UpdateDialog(out var panel);
-            var action = OperatingSystem.IsAndroid() ? "Download the beta APK and open the Android installer?" : "Install and restart now?";
-            panel.Children.Add(new TextBlock { Text = $"G3MTool GUI {offer.Version} is available. You have {current}. {action}", TextWrapping = TextWrapping.Wrap });
-            foreach (var label in (string[])["Update", "Later", "Skip this version"])
-            {
-                var button = new Button { Content = label, IsCancel = label == "Later" };
-                button.Click += (_, _) => dialog.Close(label);
-                panel.Children.Add(button);
-            }
+            var dialog = OfferDialog(offer.Version.ToString(), current.ToString(), OperatingSystem.IsAndroid());
             var choice = await dialog.ShowDialog<string>(this);
             if (_isRunning || !IsLoaded) return;
             ProgressText.Text = $"G3MTool GUI {offer.Version} is available.";

@@ -121,7 +121,7 @@ public sealed partial class MainWindow
             ShowInTaskbar = false
         };
         var input = new TextBox { Name = "ScriptInput", Text = value, AcceptsReturn = multiline, MinHeight = multiline ? 140 : 0, PasswordChar = secret ? '●' : default };
-        var accept = new Button { Name = "ScriptAccept", Content = question ? "Yes" : "OK", IsDefault = true };
+        var accept = new Button { Name = "ScriptAccept", Content = question ? "Yes" : "OK", Classes = { "primary" }, IsDefault = true };
         var cancel = new Button { Name = "ScriptCancel", Content = question ? "No" : "Cancel", IsCancel = true };
         accept.Click += (_, _) => dialog.Close(question ? "yes" : input.Text ?? "");
         cancel.Click += (_, _) => dialog.Close(null);
@@ -135,7 +135,7 @@ public sealed partial class MainWindow
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
             Children = { cancel, accept }
         });
-        dialog.Content = panel;
+        dialog.Content = new ScrollViewer { Content = panel };
         dialog.Opened += (_, _) => { if (!question) input.Focus(); };
         return dialog.ShowDialog<string?>(this);
     }
@@ -153,7 +153,7 @@ public sealed partial class MainWindow
             ShowInTaskbar = false
         };
         var list = new ListBox { Name = "ArchiveEntries", ItemsSource = entries, SelectedIndex = 0, MaxHeight = 360 };
-        var accept = new Button { Name = "EntryAccept", Content = "OK", IsDefault = true };
+        var accept = new Button { Name = "EntryAccept", Content = "OK", Classes = { "primary" }, IsDefault = true };
         var cancel = new Button { Name = "EntryCancel", Content = "Cancel", IsCancel = true };
         accept.Click += (_, _) => dialog.Close(list.SelectedItem as string);
         cancel.Click += (_, _) => dialog.Close(null);
@@ -166,7 +166,7 @@ public sealed partial class MainWindow
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
             Children = { cancel, accept }
         });
-        dialog.Content = panel;
+        dialog.Content = new ScrollViewer { Content = panel };
         dialog.Opened += (_, _) => list.Focus();
         return dialog.ShowDialog<string?>(this);
     }

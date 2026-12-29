@@ -25,7 +25,7 @@ public sealed class MainWindowTests : IDisposable
         File.Delete(_folderFile);
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
     [Fact]
     public void CompiledEntryPointIsMarkedStaThread() =>
