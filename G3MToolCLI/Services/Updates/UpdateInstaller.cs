@@ -161,19 +161,7 @@ internal static class UpdateInstaller
         }
         catch (Exception failure)
         {
-            try
-            {
-                if (Directory.Exists(backup))
-                {
-                    Directory.Move(target, staged);
-                    Directory.Move(backup, target);
-                }
-                else File.Move(backup, target, true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                throw new UpdateException(UpdateError.BackupKept, $"The new version did not start and the old one could not be put back. It is here: {backup}", backup);
-            }
+            PutBack(backup, target, staged);
             throw new UpdateException(UpdateError.StartFailed, $"The new version did not start, so the previous one was restored. {failure.Message}", target);
         }
 
@@ -203,7 +191,7 @@ internal static class UpdateInstaller
             try { Directory.Move(staged, target); }
             catch
             {
-                Directory.Move(backup, target);
+                PutBack(backup, target);
                 throw;
             }
         }
@@ -212,14 +200,40 @@ internal static class UpdateInstaller
             try { File.Replace(staged, target, backup); }
             catch when (!File.Exists(target) && File.Exists(backup))
             {
-                File.Move(backup, target); // Windows can fail between its two renames
+                PutBack(backup, target); // Windows can fail between its two renames
                 throw;
             }
         }
         else
         {
-            File.Copy(target, backup);
-            File.Move(staged, target, true);
+            try
+            {
+                File.Copy(target, backup);
+                File.Move(staged, target, true);
+            }
+            catch
+            {
+                File.Delete(backup); // the program was not touched, and a partial copy is no backup
+                throw;
+            }
+        }
+    }
+
+    // aside takes the new bundle out of the way; a file is simply renamed over.
+    private static void PutBack(string backup, string target, string? aside = null)
+    {
+        try
+        {
+            if (!Directory.Exists(backup)) File.Move(backup, target, true);
+            else
+            {
+                if (aside is not null) Directory.Move(target, aside);
+                Directory.Move(backup, target);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new UpdateException(UpdateError.BackupKept, $"The update failed and the old version could not be put back. It is here: {backup}", backup);
         }
     }
 
