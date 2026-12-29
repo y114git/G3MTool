@@ -56,6 +56,7 @@ public sealed partial class CliProcessTests
 
         text = await FailAsync("info", original, "--key-alias");
         Assert.DoesNotContain("Unhandled", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Unhandled", await FailAsync("info", original, "--key-password", "", "--key-password", ""), StringComparison.Ordinal);
         text = await FailAsync("info", original, "--key-password", "SECRET4", "--key-password", "SECRET5");
         Assert.DoesNotContain("Unhandled", text, StringComparison.Ordinal);
         Assert.DoesNotContain("SECRET", text, StringComparison.Ordinal);

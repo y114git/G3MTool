@@ -28,7 +28,6 @@ internal static class CliPaths
 
     public static ToolPaths Create() => new(name => Prompt($"Password for {name}: "), SigningKey, null, Program.Cancellation);
 
-
     /// <summary>Prints the typed paths instead of the temporary ones until the returned scope ends.</summary>
     public static IDisposable ShowTypedPaths(this ToolPaths paths) => new Scope(paths);
 

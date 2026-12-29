@@ -187,7 +187,7 @@ internal static partial class Program
         // The parser repeats what was typed, which may hold a password.
         if (parseResult.Errors.Count > 0)
         {
-            var secrets = OptionValues(args, "--key-password").ToList();
+            var secrets = OptionValues(args, "--key-password").Where(secret => secret.Length > 0).ToList();
             var shown = parseResult.Errors.Select(error => secrets.Aggregate(ArchivePaths.Mask(error.Message), (text, secret) => text.Replace(secret, "***", StringComparison.Ordinal))).ToList();
             if (secrets.Count > 0 || !shown.SequenceEqual(parseResult.Errors.Select(error => error.Message)))
             {

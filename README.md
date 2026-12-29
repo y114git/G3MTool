@@ -112,7 +112,6 @@ An output path inside a `.zip` or `.apk` adds or replaces that file. A merge wit
 
 The GUI takes the same paths. It asks for a missing password and for the file to open in a window, has the signing key under **Advanced**, and accepts dropped files.
 
-
 ## patch
 
 Create, apply, validate, or merge `.g3mpatch` files.
