@@ -34,7 +34,7 @@ public sealed partial class ModdingOperationService
     private BatchOptions BatchOptions(ModdingOperationRequest request, string? outDir, string? applyDir, CancellationToken cancellationToken) => new()
     {
         OriginalPath = request.OriginalPath,
-        Open = request.OpenInput,
+        Paths = request.Paths,
         OutDir = outDir,
         ApplyDir = applyDir,
         CacheOptions = CacheOptions(request),

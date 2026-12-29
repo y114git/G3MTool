@@ -70,7 +70,7 @@ public sealed partial class ModdingOperationService
             OriginalPath = original,
             PrimaryPath = primary,
             InputPaths = inputs,
-            OpenInput = paths.Patch,
+            Paths = paths,
             OutputPath = output,
             CacheDirectory = request.CacheDirectory,
             XDeltaPath = request.XDeltaPath,

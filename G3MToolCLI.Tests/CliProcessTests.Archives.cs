@@ -172,6 +172,70 @@ public sealed partial class CliProcessTests
     }
 
     [Fact]
+    public async Task BatchesReadPatchesAndDataFromAnArchive()
+    {
+        using var files = new ArchiveFixture();
+        var (original, modified) = files.Data();
+        var patch = files.File("change.g3mpatch");
+        await SucceedAsync("patch", "create", original, modified, patch);
+        var pack = files.Zip("pack.zip", ("change.g3mpatch", patch), ("modified.win", modified));
+        var input = pack + "/change.g3mpatch";
+        await SucceedAsync("patch", "batch", "apply", original, input, "--out-dir", files.File("applied"));
+        await SucceedAsync("patch", "batch", "merge", original, input + "," + patch, "--apply", files.File("merged"));
+        await SucceedAsync("patch", "batch", "create", original, pack + "/modified.win", "--out-dir", files.File("created"));
+        Assert.Single(Directory.GetFiles(files.File("applied"), "*.win"));
+        Assert.Single(Directory.GetFiles(files.File("merged"), "*.win"));
+        Assert.Single(Directory.GetFiles(files.File("created"), "*.g3mpatch"));
+    }
+
+    [Fact]
+    public async Task BatchOutputsKeepExistingArchiveNames()
+    {
+        using var files = new ArchiveFixture();
+        var (original, modified) = files.Data();
+        var output = files.Zip("output.zip", ("sub/modified.g3mpatch", original));
+        await SucceedAsync("patch", "batch", "create", original, modified, "--out-dir", output + "/sub");
+        await using var zip = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken);
+        Assert.Equal(new FileInfo(original).Length, zip.GetEntry("sub/modified.g3mpatch")!.Length);
+        Assert.NotNull(zip.GetEntry("sub/modified_2.g3mpatch"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedBatchOutputsStayOutOfTheArchive(bool reuse)
+    {
+        using var files = new ArchiveFixture();
+        var (original, modified) = files.Data();
+        var first = files.File("one.g3mpatch");
+        var second = files.File("two.g3mpatch");
+        File.Copy(original, first);
+        File.Copy(modified, second);
+        var output = files.File("batch.zip");
+        using var paths = new Services.Application.ToolPaths(_ => null, _ => throw new InvalidOperationException(), null, TestContext.Current.CancellationToken);
+        var calls = 0;
+        var result = await Services.Patching.BatchPatchService.MergeBatchAsync([[first, second], reuse ? [first, second] : [second, first]], new()
+        {
+            OriginalPath = original,
+            Paths = paths,
+            ApplyDir = paths.FolderOutput(output),
+            WriteReports = reuse, // a missing report fails the copy after the data file
+            CancellationToken = TestContext.Current.CancellationToken,
+            Host = new((_, _, _) => throw new InvalidOperationException(), async (_, _, options, token) =>
+            {
+                await File.WriteAllTextAsync(options.ApplyPath!, "data", token);
+                return new G3MLib.Modding.Merging.MergeResult { Success = ++calls == 1 };
+            }, () => throw new InvalidOperationException())
+        });
+        Assert.Equal(1, result.Completed);
+        Assert.Equal(1, result.Failed);
+        Assert.Equal(reuse, result.Items[1].Deduplicated);
+        await paths.CommitAsync(TestContext.Current.CancellationToken);
+        await using var zip = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken);
+        Assert.Equal("merge_001_one_two.win", Assert.Single(zip.Entries).FullName);
+    }
+
+    [Fact]
     public async Task ABatchGoesOnPastAnInputThatCannotBeExtracted()
     {
         using var files = new ArchiveFixture();

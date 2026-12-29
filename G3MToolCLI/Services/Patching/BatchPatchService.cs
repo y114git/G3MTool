@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using G3MLib.Packages;
+using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Execution;
 
 namespace G3MToolCLI.Services.Patching;
@@ -21,8 +22,7 @@ internal sealed class BatchOptions
     /// <summary>When set, a cancelled run returns what it finished (see <see cref="BatchResult.Cancelled"/>) instead of throwing.</summary>
     public bool ReturnOnCancel { get; init; }
     public required string OriginalPath { get; init; }
-    /// <summary>Turns a typed input into the file to read, which may mean taking it out of an archive.</summary>
-    public Func<string, string> Open { get; init; } = path => path;
+    public ToolPaths? Paths { get; init; }
     public string? OutDir { get; init; }
     public string? ApplyDir { get; init; }
     public G3MCacheOptions? CacheOptions { get; init; }
@@ -94,7 +94,7 @@ internal static class BatchPatchService
         var hashes = await HashAsync([options.OriginalPath, .. sets.SelectMany(set => set.Error is null ? set.Files : [])], options.CancellationToken);
         var originalHash = hashes[Path.GetFullPath(options.OriginalPath)];
         var jobs = new List<Job>(sets.Count);
-        var usedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usedOutputs = new HashSet<string>(options.Paths?.ExistingOutputs() ?? [], StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < sets.Count; index++)
         {
             var (files, error) = sets[index];
@@ -128,7 +128,7 @@ internal static class BatchPatchService
         var opened = inputs.Select(input => OpenInputs([input], label, options)).ToList();
         var hashes = await HashAsync([options.OriginalPath, .. opened.SelectMany(input => input.Error is null ? input.Files : [])], options.CancellationToken);
         var originalHash = hashes[Path.GetFullPath(options.OriginalPath)];
-        var usedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usedOutputs = new HashSet<string>(options.Paths?.ExistingOutputs() ?? [], StringComparer.OrdinalIgnoreCase);
         var jobs = new List<Job>(opened.Count);
         for (var index = 0; index < opened.Count; index++)
         {
@@ -191,7 +191,7 @@ internal static class BatchPatchService
                     }
                     catch (OperationCanceledException)
                     {
-                        DeleteFiles(job.Outputs); // half an output must not stay, nor go into an archive
+                        DeleteFiles(job.Outputs, options.Paths, cancelled: true); // half an output must not stay, nor go into an archive
                         throw;
                     }
                     if (item.Success && canReuse) completed.TryAdd(job.Key, item);
@@ -203,6 +203,7 @@ internal static class BatchPatchService
                 break;
             }
 
+            if (!item.Success) DeleteFiles(job.Outputs, options.Paths, cancelled: false);
             result.Items.Add(item);
             if (item.Success) result.Completed++; else result.Failed++;
             options.ItemFinished?.Invoke(item);
@@ -306,7 +307,7 @@ internal static class BatchPatchService
     {
         try
         {
-            return ([.. NormalizeFiles(paths, label, options.Open)], null);
+            return ([.. NormalizeFiles(paths, label, options.Paths)], null);
         }
         catch (Exception exception) when (options.ContinueOnError && exception is not OperationCanceledException)
         {
@@ -314,13 +315,13 @@ internal static class BatchPatchService
         }
     }
 
-    private static List<string> NormalizeFiles(IEnumerable<string> paths, string label, Func<string, string> open)
+    private static List<string> NormalizeFiles(IEnumerable<string> paths, string label, ToolPaths? archives)
     {
         var result = new List<string>();
         foreach (var path in paths)
         {
             var typed = path.Trim();
-            var fullPath = Path.GetFullPath(typed.Length == 0 ? typed : open(typed));
+            var fullPath = Path.GetFullPath(typed.Length == 0 || archives is null ? typed : archives.Patch(typed));
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(fullPath)) throw new FileNotFoundException($"{label} file not found: {fullPath}", fullPath);
             result.Add(fullPath);
         }
@@ -366,12 +367,15 @@ internal static class BatchPatchService
         }
         return [.. target];
     }
-    private static void DeleteFiles(IEnumerable<string> paths)
+    private static void DeleteFiles(IEnumerable<string> paths, ToolPaths? archives, bool cancelled)
     {
         foreach (var path in paths)
         {
+            var staged = archives?.IsStaged(path) == true;
+            if (!staged && !cancelled) continue;
+            // If an unfinished file cannot be removed from staging, stop before committing the archive.
             try { File.Delete(path); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (!staged && exception is IOException or UnauthorizedAccessException)
             {
                 G3MLib.Modding.Logging.LogService.Warning($"Could not delete the unfinished output {path}.");
             }

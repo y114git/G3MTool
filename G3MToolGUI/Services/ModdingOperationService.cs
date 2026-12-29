@@ -1,4 +1,5 @@
 using G3MLib.Modding.Logging;
+using G3MToolCLI.Services.Application;
 
 namespace G3MToolGUI.Services;
 
@@ -45,7 +46,7 @@ public sealed class ModdingOperationRequest
     public bool FullReport { get; init; }
     public bool FullListing { get; init; }
     /// <summary>Takes a batch input out of its archive, when its job comes.</summary>
-    internal Func<string, string> OpenInput { get; init; } = path => path;
+    internal ToolPaths? Paths { get; init; }
 }
 
 public sealed record ModdingOperationResult(bool Success, string Summary, IReadOnlyList<string> Outputs)

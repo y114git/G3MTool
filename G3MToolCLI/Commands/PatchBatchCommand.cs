@@ -43,7 +43,7 @@ internal static class PatchBatchCommand
             var patches = parseResult.GetValue(patchesArg) ?? [];
             var result = await BatchPatchService.ApplyBatchAsync([.. patches.Select(p => p.ToString())], new BatchOptions
             {
-                Open = paths.Patch,
+                Paths = paths,
                 ReturnOnCancel = true,
                 Host = CliBatchHost.Create(),
                 OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
@@ -96,7 +96,7 @@ internal static class PatchBatchCommand
             var modified = parseResult.GetValue(modifiedArg) ?? [];
             var result = await BatchPatchService.CreateBatchAsync([.. modified.Select(p => p.ToString())], new BatchOptions
             {
-                Open = paths.Patch,
+                Paths = paths,
                 ReturnOnCancel = true,
                 Host = CliBatchHost.Create(),
                 OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
@@ -146,7 +146,7 @@ internal static class PatchBatchCommand
             var sets = (parseResult.GetValue(setsArg) ?? []).Select(ArchivePaths.SplitList).ToList();
             var result = await BatchPatchService.MergeBatchAsync(sets, new BatchOptions
             {
-                Open = paths.Patch,
+                Paths = paths,
                 ReturnOnCancel = true,
                 Host = CliBatchHost.Create(),
                 OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),

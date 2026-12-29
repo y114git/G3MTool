@@ -11,6 +11,7 @@ namespace G3MToolCLI.Services.Application;
 internal sealed class ToolPaths : IDisposable
 {
     private readonly ArchivePaths archives;
+    private readonly HashSet<string> _stagedFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(string Temporary, string Shown)> _shown = [];
 
     public ToolPaths(Func<string, string?> password, Func<ToolPaths, string> signingKey,
@@ -45,7 +46,12 @@ internal sealed class ToolPaths : IDisposable
     /// <summary>A patch or report to write: a name that ends like an archive is that file itself.</summary>
     public string FileOutput(string path) => Resolve(path, () => archives.Output(path, asFile: true));
 
-    public string FolderOutput(string path) => Resolve(path, () => archives.Output(path, directory: true));
+    public string FolderOutput(string path)
+    {
+        var folder = Resolve(path, () => archives.Output(path, directory: true));
+        if (folder != path) _stagedFolders.Add(Path.TrimEndingDirectorySeparator(folder));
+        return folder;
+    }
 
     /// <summary>
     /// For a result that would go next to <paramref name="input"/>: the file <paramref name="name"/> beside its archive,
@@ -112,6 +118,23 @@ internal sealed class ToolPaths : IDisposable
             result[i] = !ArchivePaths.IsArchivePath(args[i], output: i == output) ? args[i] : i == output ? FileOutput(args[i]) : Raw(args[i]);
         return result;
     }
+
+    public IEnumerable<string> ExistingOutputs()
+    {
+        foreach (var folder in _stagedFolders)
+        {
+            var prefix = folder + Path.DirectorySeparatorChar;
+            foreach (var path in archives.ExistingOutputs())
+            {
+                if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                var end = path.IndexOf(Path.DirectorySeparatorChar, prefix.Length);
+                yield return end < 0 ? path : path[..end];
+            }
+        }
+    }
+
+    public bool IsStaged(string output) =>
+        Path.GetDirectoryName(output) is { } folder && _stagedFolders.Contains(folder);
 
     public Task CommitAsync() => archives.CommitAsync();
 
