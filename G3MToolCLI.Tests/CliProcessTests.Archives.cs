@@ -74,8 +74,9 @@ public sealed partial class CliProcessTests
         var result = await RunToolInDirectoryAsync(files.Root, "execute", "plain.csx", "--data", "data.win", "--output", "exports/", "--json");
         Assert.True(result.ExitCode == 0, result.StandardError + result.StandardOutput);
         using var json = System.Text.Json.JsonDocument.Parse(result.StandardOutput);
-        Assert.Equal(original, json.RootElement.GetProperty("data").GetString());
-        Assert.Equal(original, await File.ReadAllTextAsync(files.File("exports/path.txt"), token));
+        var expected = OperatingSystem.IsMacOS() ? "/private" + original : original; // /var is a link there
+        Assert.Equal(expected, json.RootElement.GetProperty("data").GetString());
+        Assert.Equal(expected, await File.ReadAllTextAsync(files.File("exports/path.txt"), token));
     }
 
     [Fact]
