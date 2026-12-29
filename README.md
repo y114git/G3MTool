@@ -102,6 +102,15 @@ Global options:
 | `--xdelta-path <path>` | Use this xdelta executable instead of the bundled one |
 | `--version`, `-V` | Print the application version |
 
+### Archives and APKs
+
+Every data, patch and script path can lead into an archive: `game.apk/assets/game.droid`, `mods/pack.zip/folder/data.win`, `outer.zip/inner.apk/assets/game.droid`. zip, apk, apkm, xapk, apks, jar, 7z, rar, tar, tar.gz, tar.bz2, tar.xz and gz are read. An archive named alone stands for the GameMaker data file inside it.
+
+A password goes after the archive name, `pack.zip(password)/data.win`, and ends at the first `)` followed by a separator or the end of the path. Without it, the terminal asks. A path that exists on disk as written is used as it is.
+
+An output path inside a `.zip` or `.apk` adds or replaces that file. Encrypted archives and other formats are not written. A changed APK is signed with `--key <file>` (`--key-alias`, password from `G3MTOOL_KEY_PASSWORD` or the prompt) or else with a local key, so an installed app signed with another key must be uninstalled first.
+
+
 ## patch
 
 Create, apply, validate, or merge `.g3mpatch` files.

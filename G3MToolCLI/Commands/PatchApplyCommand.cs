@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Logging;
 using G3MToolCLI.Services.Patching;
 using G3MToolCLI.Utils;
@@ -22,21 +23,25 @@ internal static class PatchApplyCommand
         command.Add(cacheOption);
         command.SetAction(async parseResult =>
         {
-            var data = parseResult.GetRequiredValue(dataArg);
-            var patch = parseResult.GetRequiredValue(patchArg);
-            var outputPath = parseResult.GetValue(outputArg)?.FullName ?? Path.Combine(PlatformUtil.GetExecutableDirectory(), Path.GetFileName(data.FullName));
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var data = new FileInfo(paths.Data(parseResult.GetRequiredValue(dataArg).ToString()));
+            var patch = new FileInfo(paths.Patch(parseResult.GetRequiredValue(patchArg).ToString()));
+            var outputPath = parseResult.GetValue(outputArg) is { } output
+                ? Path.GetFullPath(paths.DataOutput(output.ToString()))
+                : Path.Combine(PlatformUtil.GetExecutableDirectory(), Path.GetFileName(data.FullName));
             if (PatchInputService.IsXDelta(patch.FullName) || Path.GetExtension(patch.FullName).Equals(".csx", StringComparison.OrdinalIgnoreCase))
             {
-                await ApplyConvertedInputAsync(data, patch, outputPath);
+                await ApplyConvertedInputAsync(data, patch, outputPath, paths);
                 return;
             }
-            await ApplyPatchFileAsync(data, patch, outputPath, parseResult.GetValue(xdeltaFallbackOption), parseResult.GetValue(cacheOption));
+            await ApplyPatchFileAsync(data, patch, outputPath, parseResult.GetValue(xdeltaFallbackOption), parseResult.GetValue(cacheOption), paths);
         });
         return command;
     }
 
     // An xdelta or script input is turned into a data file first, and that file is the output.
-    private static async Task ApplyConvertedInputAsync(FileInfo data, FileInfo patch, string outputPath)
+    private static async Task ApplyConvertedInputAsync(FileInfo data, FileInfo patch, string outputPath, ToolPaths paths)
     {
         var temporaryDirectory = Directory.CreateTempSubdirectory("g3mtool-apply-").FullName;
         try
@@ -44,6 +49,7 @@ internal static class PatchApplyCommand
             var materialized = await ScriptPatchInputService.MaterializeDataAsync(data.FullName, patch.FullName, temporaryDirectory);
             Program.Cancellation.ThrowIfCancellationRequested();
             PatchInputService.CopyDataFile(materialized, outputPath);
+            await paths.CommitAsync();
             PatchCommand.WriteSuccessJsonOrText("patch apply", outputPath, new { inputKind = PatchInputService.IsXDelta(patch.FullName) ? "xdelta" : "csx", data = data.FullName, patch = patch.FullName });
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -57,7 +63,7 @@ internal static class PatchApplyCommand
         }
     }
 
-    private static async Task ApplyPatchFileAsync(FileInfo data, FileInfo patch, string outputPath, bool xdeltaFallback, DirectoryInfo? cacheDir)
+    private static async Task ApplyPatchFileAsync(FileInfo data, FileInfo patch, string outputPath, bool xdeltaFallback, DirectoryInfo? cacheDir, ToolPaths paths)
     {
         var temporaryDirectory = Path.Combine(Path.GetTempPath(), $"g3mtool_apply_{Guid.NewGuid():N}");
         try
@@ -80,6 +86,7 @@ internal static class PatchApplyCommand
                 Environment.ExitCode = 1;
                 return;
             }
+            await paths.CommitAsync();
             PatchCommand.WriteSuccessJsonOrText("patch apply", outputPath, new
             {
                 inputKind = "g3mpatch",

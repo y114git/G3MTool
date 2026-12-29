@@ -4,6 +4,7 @@
 
 ### Added
 
+- Paths can lead into archives and APKs, for example `game.apk/assets/game.droid` or `mods/pack.7z(password)/data.win`. Output paths inside a `.zip` or `.apk` change that file, and an APK is signed again, with your key (`--key`) or a local one.
 - G3MTool runs on Android in Termux, with a zip for ARM (`Android-arm64`) and one for Intel processors (`Android-x64`). Patches, merges, compares, scripts and xdelta patches work as on a computer. Xdelta patches that use FGK compression are refused there, and `execute xdelta` needs `--xdelta-path`.
 
 ### Changed

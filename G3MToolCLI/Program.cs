@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using G3MLib.DataFile.Decompiler;
 using G3MLib.Modding;
+using G3MLib.Packages;
 using G3MToolCLI.Commands;
 using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Execution;
@@ -73,6 +74,9 @@ internal static partial class Program
         rootCommand.Add(logOption);
         rootCommand.Add(jsonOption);
         rootCommand.Add(xdeltaPathOption);
+        rootCommand.Add(CliPaths.KeyOption);
+        rootCommand.Add(CliPaths.KeyAliasOption);
+        rootCommand.Add(CliPaths.KeyPasswordOption);
         if (args.Length == 0)
         {
             return await RunInteractiveMode(rootCommand, verboseOption, logOption, jsonOption, xdeltaPathOption);
@@ -180,6 +184,13 @@ internal static partial class Program
     private static async Task<int> InvokeAsync(RootCommand rootCommand, string[] args, Option<bool> verboseOption, Option<string?> logOption, Option<bool> jsonOption, Option<string?> xdeltaPathOption)
     {
         var parseResult = rootCommand.Parse(args);
+        CliPaths.Configure(parseResult);
+        // The parser repeats what was typed, which may hold an archive password.
+        if (parseResult.Errors.Any(error => ArchivePaths.Mask(error.Message) != error.Message))
+        {
+            foreach (var error in parseResult.Errors) await Console.Error.WriteLineAsync(ArchivePaths.Mask(error.Message));
+            return 1;
+        }
         LogService.Verbose = parseResult.GetValue(verboseOption);
         JsonOutput = parseResult.GetValue(jsonOption);
         XDeltaPathOverride = parseResult.GetValue(xdeltaPathOption);

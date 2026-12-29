@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Execution;
 
 namespace G3MToolCLI.Commands;
@@ -16,8 +17,10 @@ internal static class PatchValidateCommand
         command.Add(cacheOption);
         command.SetAction(async parseResult =>
         {
-            var patch = parseResult.GetRequiredValue(patchArg);
-            var data = parseResult.GetValue(dataOption);
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var patch = new FileInfo(paths.Patch(parseResult.GetRequiredValue(patchArg).ToString()));
+            var data = parseResult.GetValue(dataOption) is { } file ? new FileInfo(paths.Data(file.ToString())) : null;
             var cacheDir = parseResult.GetValue(cacheOption);
             if (!Program.JsonOutput)
             {

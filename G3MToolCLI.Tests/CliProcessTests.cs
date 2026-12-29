@@ -30,6 +30,48 @@ public sealed class CliProcessTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Fact]
+    public async Task ArchivePathsAreReadAndWrittenBackWithoutShowingPasswords()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-archives-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "data.win");
+            var modified = Path.Combine(directory, "modified.win");
+            CreateRoomDataFile(original);
+            ModifyDataFile(original, modified, data => data.Rooms[1].Width = 123);
+            var locked = Path.Combine(directory, "locked.zip");
+            await using (var zip = new ICSharpCode.SharpZipLib.Zip.ZipOutputStream(File.Create(locked)) { Password = "s3 cr(e)t" })
+            {
+                await zip.PutNextEntryAsync(new ICSharpCode.SharpZipLib.Zip.ZipEntry("folder/data.win") { AESKeySize = 256 }, TestContext.Current.CancellationToken);
+                await zip.WriteAsync(await File.ReadAllBytesAsync(original, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+                await zip.CloseEntryAsync(TestContext.Current.CancellationToken);
+            }
+            var patch = Path.Combine(directory, "change.g3mpatch");
+            var source = locked + "(s3 cr(e)t)";
+            var result = await RunToolAsync("--json", "patch", "create", source, modified, patch);
+            Assert.True(result.ExitCode == 0, result.StandardError);
+            Assert.DoesNotContain("s3 cr", result.StandardOutput + result.StandardError, StringComparison.Ordinal);
+            var output = Path.Combine(directory, "out.zip") + "/game/data.win";
+            result = await RunToolAsync("--json", "patch", "apply", source, patch, output);
+            Assert.True(result.ExitCode == 0, result.StandardError + result.StandardOutput);
+            Assert.Contains("out.zip/game/data.win", result.StandardOutput, StringComparison.Ordinal);
+            result = await RunToolAsync("info", output);
+            Assert.True(result.ExitCode == 0, result.StandardError);
+            foreach (var (path, message) in new[] { (locked + "(wr0ng)", "Incorrect archive password"), (locked + "/folder/data.win", "archive.zip(password)") })
+            {
+                result = await RunToolAsync("info", path);
+                Assert.NotEqual(0, result.ExitCode);
+                Assert.Contains(message, result.StandardError, StringComparison.Ordinal);
+                Assert.DoesNotContain("wr0ng", result.StandardError, StringComparison.Ordinal);
+            }
+            result = await RunToolAsync("patch", "apply", original, patch, source + "/folder/data.win");
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.DoesNotContain("s3 cr", result.StandardOutput + result.StandardError, StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

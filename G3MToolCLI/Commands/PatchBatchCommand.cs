@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Patching;
 
 namespace G3MToolCLI.Commands;
@@ -36,17 +37,20 @@ internal static class PatchBatchCommand
         command.Add(xdeltaFallbackOption);
         command.SetAction(async parseResult =>
         {
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
             var patches = parseResult.GetValue(patchesArg) ?? [];
-            var result = await BatchPatchService.ApplyBatchAsync([.. patches.Select(p => p.FullName)], new BatchOptions
+            var result = await BatchPatchService.ApplyBatchAsync([.. patches.Select(p => paths.Patch(p.ToString()))], new BatchOptions
             {
                 Host = CliBatchHost.Create(),
-                OriginalPath = parseResult.GetRequiredValue(originalArg).FullName,
-                OutDir = parseResult.GetRequiredValue(outDirOption).FullName,
+                OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
+                OutDir = paths.FolderOutput(parseResult.GetRequiredValue(outDirOption).ToString()),
                 CacheOptions = G3MCacheOptions.FromDirectory(parseResult.GetValue(cacheOption)?.FullName),
                 ContinueOnError = parseResult.GetValue(continueOnErrorOption),
                 CancellationToken = Program.Cancellation,
                 XdeltaFallback = parseResult.GetValue(xdeltaFallbackOption)
             });
+            if (result.Completed > 0) await paths.CommitAsync();
             WriteBatchResult("patch batch apply", result);
         });
         return command;
@@ -83,18 +87,21 @@ internal static class PatchBatchCommand
                 Environment.ExitCode = 1;
                 return;
             }
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
             var modified = parseResult.GetValue(modifiedArg) ?? [];
-            var result = await BatchPatchService.CreateBatchAsync([.. modified.Select(p => p.FullName)], new BatchOptions
+            var result = await BatchPatchService.CreateBatchAsync([.. modified.Select(p => paths.Patch(p.ToString()))], new BatchOptions
             {
                 Host = CliBatchHost.Create(),
-                OriginalPath = parseResult.GetRequiredValue(originalArg).FullName,
-                OutDir = parseResult.GetRequiredValue(outDirOption).FullName,
+                OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
+                OutDir = paths.FolderOutput(parseResult.GetRequiredValue(outDirOption).ToString()),
                 CacheOptions = G3MCacheOptions.FromDirectory(parseResult.GetValue(cacheOption)?.FullName),
                 ContinueOnError = parseResult.GetValue(continueOnErrorOption),
                 CancellationToken = Program.Cancellation,
                 IncludeXdeltaFallback = xdeltaFallback,
                 CreateXdelta = xdeltaOutput
             });
+            if (result.Completed > 0) await paths.CommitAsync();
             WriteBatchResult("patch batch create", result);
         });
         return command;
@@ -127,12 +134,15 @@ internal static class PatchBatchCommand
         command.Add(reportOption);
         command.SetAction(async parseResult =>
         {
-            var result = await BatchPatchService.MergeBatchAsync(parseResult.GetValue(setsArg) ?? [], new BatchOptions
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var sets = (parseResult.GetValue(setsArg) ?? []).Select(set => string.Join(',', set.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(paths.Patch))).ToArray();
+            var result = await BatchPatchService.MergeBatchAsync(sets, new BatchOptions
             {
                 Host = CliBatchHost.Create(),
-                OriginalPath = parseResult.GetRequiredValue(originalArg).FullName,
-                OutDir = parseResult.GetValue(outOption)?.FullName,
-                ApplyDir = parseResult.GetValue(applyOption)?.FullName,
+                OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
+                OutDir = parseResult.GetValue(outOption) is { } patchDir ? paths.FolderOutput(patchDir.ToString()) : null,
+                ApplyDir = parseResult.GetValue(applyOption) is { } dataDir ? paths.FolderOutput(dataDir.ToString()) : null,
                 CacheOptions = G3MCacheOptions.FromDirectory(parseResult.GetValue(cacheOption)?.FullName),
                 ContinueOnError = parseResult.GetValue(continueOnErrorOption),
                 CancellationToken = Program.Cancellation,
@@ -140,6 +150,7 @@ internal static class PatchBatchCommand
                 UsePropertyMerge = parseResult.GetValue(propertiesOption),
                 WriteReports = parseResult.GetValue(reportOption)
             });
+            if (result.Completed > 0) await paths.CommitAsync();
             WriteBatchResult("patch batch merge", result);
         });
         return command;

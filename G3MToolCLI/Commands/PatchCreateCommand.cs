@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using System.Globalization;
 using G3MToolCLI.Services.Execution;
 using G3MToolCLI.Services.Logging;
@@ -44,7 +45,11 @@ internal static class PatchCreateCommand
         }
         var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         var defaultOutput = Path.Combine(PlatformUtil.GetExecutableDirectory(), "patch_" + timestamp + (xdeltaOutput ? ".xdelta" : ".g3mpatch"));
-        var outputPath = output?.FullName ?? defaultOutput;
+        using var paths = CliPaths.Create();
+        using var shown = paths.ShowTypedPaths();
+        original = new FileInfo(paths.Data(original.ToString()));
+        modified = new FileInfo(paths.Patch(modified.ToString()));
+        var outputPath = output is null ? defaultOutput : Path.GetFullPath(paths.FileOutput(output.ToString()));
         var tempDir = Path.Combine(Path.GetTempPath(), $"g3mtool_create_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
         try
@@ -53,10 +58,10 @@ internal static class PatchCreateCommand
             LogCreate(original, modified, outputPath, xdeltaFallback, cacheDir);
             if (xdeltaOutput)
             {
-                await CreateXDeltaAsync(original.FullName, materialized, outputPath);
+                await CreateXDeltaAsync(original.FullName, materialized, outputPath, paths);
                 return;
             }
-            await CreatePatchAsync(original, modified, materialized, outputPath, xdeltaFallback, cacheDir);
+            await CreatePatchAsync(original, modified, (materialized, outputPath), xdeltaFallback, cacheDir, paths);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -82,7 +87,7 @@ internal static class PatchCreateCommand
         }
     }
 
-    private static async Task CreateXDeltaAsync(string originalPath, string materializedPath, string outputPath)
+    private static async Task CreateXDeltaAsync(string originalPath, string materializedPath, string outputPath, ToolPaths paths)
     {
         var result = await XDeltaFile.Service(EmbeddedXDeltaPathProvider.Resolve()).CreatePatchAsync(originalPath, materializedPath, outputPath, Program.Cancellation);
         if (!result.Success)
@@ -91,12 +96,14 @@ internal static class PatchCreateCommand
             Environment.ExitCode = 1;
             return;
         }
+        await paths.CommitAsync();
         if (Program.JsonOutput) PatchCommand.WriteSuccessJsonOrText("patch create", outputPath, new { format = "xdelta" });
         else Console.WriteLine("Patch created successfully: " + outputPath);
     }
 
-    private static async Task CreatePatchAsync(FileInfo original, FileInfo modified, string materializedPath, string outputPath, bool xdeltaFallback, DirectoryInfo? cacheDir)
+    private static async Task CreatePatchAsync(FileInfo original, FileInfo modified, (string Materialized, string Output) files, bool xdeltaFallback, DirectoryInfo? cacheDir, ToolPaths paths)
     {
+        var (materializedPath, outputPath) = files;
         var result = await PatchService.CreatePatchAsync(original.FullName, materializedPath, outputPath, null, null, null, null, null, xdeltaFallback, G3MCacheOptions.FromDirectory(cacheDir?.FullName), Program.Cancellation);
         if (!result.Success)
         {
@@ -104,6 +111,7 @@ internal static class PatchCreateCommand
             Environment.ExitCode = 1;
             return;
         }
+        await paths.CommitAsync();
         var statistics = result.Statistics;
         if (Program.JsonOutput)
         {

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using System.Text.Json;
 using G3MToolCLI.Utils;
 
@@ -27,14 +28,16 @@ public static class DiffCommand
         command.Add(cacheOption);
         command.SetAction(async parseResult =>
         {
-            var file1 = parseResult.GetRequiredValue(file1Arg);
-            var file2 = parseResult.GetRequiredValue(file2Arg);
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var file1 = new FileInfo(paths.Patch(parseResult.GetRequiredValue(file1Arg).ToString()));
+            var file2 = new FileInfo(paths.Patch(parseResult.GetRequiredValue(file2Arg).ToString()));
             var output = parseResult.GetValue(outputArg);
             var full = parseResult.GetValue(fullOption);
             var cacheDir = parseResult.GetValue(cacheOption);
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
             var defaultOutputDir = Path.Combine(PlatformUtil.GetExecutableDirectory(), "diff");
-            var outputDir = output?.FullName ?? defaultOutputDir;
+            var outputDir = output is null ? defaultOutputDir : Path.GetFullPath(paths.FolderOutput(output.ToString()));
             // Two runs in the same second must not write the same report.
             var outputPath = Path.Combine(outputDir, "diff_" + timestamp + ".md");
             for (var copy = 2; File.Exists(outputPath); copy++) outputPath = Path.Combine(outputDir, $"diff_{timestamp}_{copy}.md");
@@ -48,6 +51,7 @@ public static class DiffCommand
             var result = await DiffService.CompareAsync(file1.FullName, file2.FullName, outputPath, full ? DiffReportMode.Full : DiffReportMode.Standard, G3MCacheOptions.FromDirectory(cacheDir?.FullName), Program.Cancellation);
             if (result.Success)
             {
+                await paths.CommitAsync();
                 if (Program.JsonOutput)
                 {
                     WriteJson(new

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Patching;
 
 namespace G3MToolCLI.Commands;
@@ -32,23 +33,29 @@ internal static class PatchMergeCommand
         command.Add(sequentialOption);
         command.Add(reportOption);
         command.Add(cacheOption);
-        command.SetAction(parseResult => RunAsync(
-            parseResult.GetRequiredValue(originalArg).FullName,
-            [.. (parseResult.GetValue(patchesArg) ?? []).Select(p => p.FullName)],
+        command.SetAction(async parseResult =>
+        {
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            string? Out(Option<string?> option, Func<string, string> resolve) => parseResult.GetValue(option) is { } path ? resolve(path) : null;
+            await RunAsync(
+            paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
+            [.. (parseResult.GetValue(patchesArg) ?? []).Select(p => paths.Patch(p.ToString()))],
             new MergeOptions
             {
-                OutputPath = parseResult.GetValue(outOption),
-                ApplyPath = parseResult.GetValue(applyOption),
+                OutputPath = Out(outOption, paths.FileOutput),
+                ApplyPath = Out(applyOption, paths.DataOutput),
                 UseCodeMerge = parseResult.GetValue(codeOption),
                 UsePropertyMerge = parseResult.GetValue(propertiesOption),
                 UseSequentialMerge = parseResult.GetValue(sequentialOption),
-                ReportPath = parseResult.GetValue(reportOption),
+                ReportPath = Out(reportOption, paths.FileOutput),
                 CacheOptions = G3MCacheOptions.FromDirectory(parseResult.GetValue(cacheOption)?.FullName)
-            }));
+            }, paths);
+        });
         return command;
     }
 
-    private static async Task RunAsync(string original, List<string> patchPaths, MergeOptions options)
+    private static async Task RunAsync(string original, List<string> patchPaths, MergeOptions options, ToolPaths paths)
     {
         var result = await ScriptPatchInputService.MergeAsync(original, patchPaths, options, Program.Cancellation);
         if (!result.Success)
@@ -57,6 +64,7 @@ internal static class PatchMergeCommand
             Environment.ExitCode = 1;
             return;
         }
+        await paths.CommitAsync();
         if (Program.JsonOutput)
         {
             PatchCommand.WriteJson(new

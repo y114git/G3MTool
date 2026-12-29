@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using G3MToolCLI.Services.Execution;
 using G3MToolCLI.Utils;
 
@@ -18,9 +19,11 @@ public static class XPatchCommand
         createCommand.Add(outputArg);
         createCommand.SetAction(async parseResult =>
         {
-            var original = parseResult.GetRequiredValue(originalArg);
-            var modified = parseResult.GetRequiredValue(modifiedArg);
-            var output = parseResult.GetValue(outputArg);
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var original = new FileInfo(paths.Raw(parseResult.GetRequiredValue(originalArg).ToString()));
+            var modified = new FileInfo(paths.Raw(parseResult.GetRequiredValue(modifiedArg).ToString()));
+            var output = parseResult.GetValue(outputArg) is { } typed ? new FileInfo(paths.FileOutput(typed.ToString())) : null;
             var outputPath = output?.FullName ?? Path.Combine(PlatformUtil.GetExecutableDirectory(), Path.ChangeExtension(Path.GetFileName(modified.FullName), ".xdelta"));
             if (!Program.JsonOutput)
             {
@@ -29,7 +32,7 @@ public static class XPatchCommand
                 Console.WriteLine("  Modified: " + modified.FullName);
                 Console.WriteLine("  Output:   " + outputPath);
             }
-            await RunAsync("xpatch create", outputPath, "Patch created successfully: ", xdelta => xdelta.CreatePatchAsync(original.FullName, modified.FullName, outputPath, Program.Cancellation));
+            await RunAsync(paths, "xpatch create", outputPath, "Patch created successfully: ", xdelta => xdelta.CreatePatchAsync(original.FullName, modified.FullName, outputPath, Program.Cancellation));
         });
         var applyCommand = new Command("apply", "Apply an xdelta patch to a file.\n  Usage: xpatch apply <original> <patch> [output] [--xdelta-path <path>] [--json]");
         var applyOriginalArg = new Argument<FileInfo>("original") { Description = "Path to original file" };
@@ -40,9 +43,11 @@ public static class XPatchCommand
         applyCommand.Add(applyOutputArg);
         applyCommand.SetAction(async parseResult =>
         {
-            var original = parseResult.GetRequiredValue(applyOriginalArg);
-            var patch = parseResult.GetRequiredValue(patchArg);
-            var output = parseResult.GetValue(applyOutputArg);
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var original = new FileInfo(paths.Raw(parseResult.GetRequiredValue(applyOriginalArg).ToString()));
+            var patch = new FileInfo(paths.Raw(parseResult.GetRequiredValue(patchArg).ToString()));
+            var output = parseResult.GetValue(applyOutputArg) is { } typed ? new FileInfo(paths.DataOutput(typed.ToString())) : null;
             var outputPath = output?.FullName ?? Path.Combine(PlatformUtil.GetExecutableDirectory(), Path.GetFileNameWithoutExtension(original.FullName) + "_patched" + GetDataFileOutputExtension(original.FullName));
             if (!Program.JsonOutput)
             {
@@ -51,20 +56,21 @@ public static class XPatchCommand
                 Console.WriteLine("  Patch:    " + patch.FullName);
                 Console.WriteLine("  Output:   " + outputPath);
             }
-            await RunAsync("xpatch apply", outputPath, "Patch applied successfully: ", xdelta => xdelta.ApplyPatchAsync(original.FullName, patch.FullName, outputPath, Program.Cancellation));
+            await RunAsync(paths, "xpatch apply", outputPath, "Patch applied successfully: ", xdelta => xdelta.ApplyPatchAsync(original.FullName, patch.FullName, outputPath, Program.Cancellation));
         });
         command.Add(createCommand);
         command.Add(applyCommand);
         return command;
     }
 
-    private static async Task RunAsync(string commandName, string outputPath, string successText, Func<XDeltaService, Task<XDeltaResult>> run)
+    private static async Task RunAsync(ToolPaths paths, string commandName, string outputPath, string successText, Func<XDeltaService, Task<XDeltaResult>> run)
     {
         string? error;
         try
         {
             var result = await run(XDeltaFile.Service(EmbeddedXDeltaPathProvider.Resolve()));
             error = result.Success ? null : result.Error;
+            if (error is null) await paths.CommitAsync();
         }
         catch (InvalidOperationException exception)
         {

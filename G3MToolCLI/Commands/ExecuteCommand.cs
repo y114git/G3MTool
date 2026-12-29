@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using System.Diagnostics;
 using G3MToolCLI.Services.Execution;
 
@@ -52,7 +53,7 @@ public static class ExecuteCommand
             }
             else if (isScript)
             {
-                await ExecuteScriptAsync(target, data?.FullName, output, input is null ? args : [input.FullName, .. args], timeout);
+                await ExecuteScriptAsync(target, data?.ToString(), output, input?.ToString(), args, timeout);
             }
             else
             {
@@ -62,8 +63,14 @@ public static class ExecuteCommand
         return command;
     }
 
-    private static async Task ExecuteScriptAsync(string script, string? dataPath, string? output, string[] args, TimeSpan? timeout)
+    private static async Task ExecuteScriptAsync(string script, string? dataPath, string? output, string? input, string[] args, TimeSpan? timeout)
     {
+        using var paths = CliPaths.Create();
+        using var shown = paths.ShowTypedPaths();
+        script = paths.Raw(script);
+        if (dataPath is not null) dataPath = paths.Data(dataPath);
+        if (input is not null) args = [Path.GetFullPath(paths.Folder(input)), .. args];
+        if (!string.IsNullOrWhiteSpace(output)) output = ScriptOutputTarget.IsFolder(output) ? paths.FolderOutput(output) : paths.DataOutput(output);
         var (savePath, exportDirectory) = ScriptOutputTarget.Resolve(output);
         var result = await ExecuteService.ExecuteScriptAsync(script, dataPath, savePath, args, new ScriptRunOptions(exportDirectory, timeout), Program.Cancellation);
         if (!result.Success)
@@ -72,6 +79,7 @@ public static class ExecuteCommand
             Environment.ExitCode = 1;
             return;
         }
+        await paths.CommitAsync();
         if (Program.JsonOutput)
         {
             PatchCommand.WriteJson(new

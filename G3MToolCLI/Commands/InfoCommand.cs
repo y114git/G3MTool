@@ -1,4 +1,5 @@
 using System.CommandLine;
+using G3MToolCLI.Services.Application;
 using System.IO.Compression;
 using G3MLib.DataFile;
 using G3MToolCLI.Services.Execution;
@@ -28,7 +29,11 @@ public static class InfoCommand
         command.Add(cacheOption);
         command.SetAction(async parseResult =>
         {
-            var target = parseResult.GetRequiredValue(targetArg);
+            using var paths = CliPaths.Create();
+            using var shown = paths.ShowTypedPaths();
+            var typed = parseResult.GetRequiredValue(targetArg).ToString();
+            // A .zip that exists is a patch, also a broken one whose content is listed.
+            var target = new FileInfo(File.Exists(typed) && IsPatchExtension(Path.GetExtension(typed)) ? typed : paths.Data(typed));
             var verbose = parseResult.GetValue(verboseOption);
             var cacheDir = parseResult.GetValue(cacheOption);
             var jsonOutput = Program.JsonOutput;
