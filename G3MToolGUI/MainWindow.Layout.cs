@@ -17,7 +17,7 @@ public sealed partial class MainWindow
         OperationPicker.HorizontalAlignment = AdvancedExpander.HorizontalAlignment = HorizontalAlignment.Stretch;
         AdvancedExpander.Margin = new Thickness(0, 8, 0, 0);
         foreach (var panel in (WrapPanel[])[InputOptionsPanel, MergeOptionsPanel])
-            foreach (var option in panel.Children) option.MinHeight = 44;
+            foreach (var option in panel.Children) option.Margin = new Thickness(0, 6);
 
         // A short screen has no room for a header that stays
         var content = Part<StackPanel>(ContentScroll.Content);

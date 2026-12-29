@@ -15,6 +15,12 @@
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource G3MText}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource G3MMuted}" />
     <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#B89CA3AF" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#2B3431" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#3A4A43" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#3A4A43" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#7A039D5B" />
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
     <!-- Keep the viewport the same size when a scroll bar appears. -->
     <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
       <Setter Property="Background" Value="Transparent" />

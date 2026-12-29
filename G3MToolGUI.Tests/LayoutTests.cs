@@ -143,6 +143,12 @@ public sealed class LayoutTests
                 Assert.False(rect.Inflate(2).Intersects(Box(other)), $"{tag} {item.Name ?? item.ToString()} {rect} touches {other.Name ?? other.ToString()} {Box(other)}");
             if (item.Classes.Contains("social")) Assert.Equal(rect.Width, rect.Height);
         }
+        foreach (var check in controls.OfType<CheckBox>())
+        {
+            var mark = Box(check.GetVisualDescendants().OfType<Border>().First(b => b.Name == "NormalRectangle")).Center.Y;
+            var text = Box(check.GetVisualDescendants().OfType<TextBlock>().First()).Center.Y;
+            Assert.True(Math.Abs(mark - text) <= 3, $"{tag} {check.Content} is {text - mark} below its box");
+        }
         foreach (var bar in controls.OfType<ScrollBar>())
         {
             var viewer = bar.FindAncestorOfType<ScrollViewer>();
