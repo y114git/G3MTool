@@ -57,7 +57,8 @@ internal static partial class Program
             ExecuteCommand.Create(),
             PatchCommand.Create(),
             InfoCommand.Create(),
-            DiffCommand.Create()
+            DiffCommand.Create(),
+            UpdateCommand.Create()
         };
         var verboseOption = new Option<bool>("--verbose", ["-v"])
         {

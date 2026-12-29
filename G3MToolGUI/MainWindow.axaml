@@ -10,6 +10,7 @@
       <Grid Name="TopBar">
         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="2">
           <TextBlock Name="BuildVersionText" Classes="muted" FontSize="12" />
+          <Button Name="UpdatesButton" Classes="website" Click="ShowUpdates"><TextBlock Text="Updates" FontSize="12" TextDecorations="Underline" /></Button>
           <StackPanel Orientation="Horizontal" Spacing="0">
             <TextBlock Text="Made by " Classes="muted" FontSize="11" />
             <Button Classes="website" Click="OpenWebsite" ToolTip.Tip="https://y114.space"><TextBlock Text="Y114" Classes="muted" FontSize="11" TextDecorations="Underline" /></Button>

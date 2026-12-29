@@ -82,6 +82,8 @@ G3MTool GUI exposes G3MLib-based patch, merge, comparison, inspection, validatio
 
 The GUI executable is named `G3MToolGUI.exe` on Windows and `G3MToolGUI` on Linux and macOS.
 
+Open **Updates** under the version number to check GitHub or change the settings. The GUI checks at startup by default. You can include prereleases, install an update, leave it for later or skip that version. A manual check shows skipped versions too. After the download passes its SHA-256 check, the GUI restarts on a computer or opens the Android installer on a phone.
+
 ## CLI - Commands
 
 ```bash
@@ -98,7 +100,7 @@ Global options:
 | --- | --- |
 | `-v`, `--verbose` | Print verbose command output |
 | `-l`, `--log <path>` | Write a log file. Use `--log default` for `logs/{command}_{timestamp}.log` next to the executable |
-| `--json` | Machine-readable JSON output for `patch`, `diff`, `xpatch`, `execute xdelta`, and `info` |
+| `--json` | Machine-readable JSON output for `patch`, `diff`, `xpatch`, `execute xdelta`, `info`, and `update` |
 | `--xdelta-path <path>` | Use this xdelta executable instead of the bundled one |
 | `--version`, `-V` | Print the application version |
 
@@ -111,6 +113,16 @@ A password goes after the archive name, `pack.zip(password)/data.win`, and ends 
 An output path inside a `.zip` or `.apk` adds or replaces that file. A merge with no output named saves its patch beside the archive. Encrypted archives and other formats are not written. A changed APK is signed with `--key <file>` (`--key-alias`, password from `G3MTOOL_KEY_PASSWORD` or the prompt, a separate password of the key itself from `G3MTOOL_KEY_ENTRY_PASSWORD` or the prompt) or else with a local key, so an installed app signed with another key must be uninstalled first.
 
 The GUI takes the same paths. It asks for a missing password and for the file to open in a window, has the signing key under **Advanced**, and accepts dropped files.
+
+## update
+
+```bash
+G3MTool update [--check] [--prerelease] [-y|--yes] [--json]
+```
+
+Only `update` checks GitHub for a newer CLI. It asks before installing. Use `--check` to check only, `--prerelease` to include prereleases and `--yes` to install without asking. With `--json` it checks only unless you add `--yes`. The result gives the current version, the available version (or `null`) and whether it was installed.
+
+On Windows, Linux and macOS the CLI checks the SHA-256 digest and replaces only its executable. The folder must be writable. In Termux, use `--check` and unpack the Android CLI zip yourself.
 
 ## patch
 

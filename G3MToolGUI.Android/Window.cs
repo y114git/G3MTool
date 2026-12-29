@@ -49,6 +49,8 @@ public class Window : ContentControl
 #pragma warning disable CA2000 // the main window lives as long as the app
         var screen = new Panel { Background = new SolidColorBrush(Color.Parse("#282828")), Children = { new MainWindow() } };
 #pragma warning restore CA2000
+        var window = (MainWindow)screen.Children[0];
+        window.Loaded += window.StartUpdates;
         screen.AttachedToVisualTree += (_, _) =>
         {
             if (TopLevel.GetTopLevel(screen) is { } root) Follow(root, screen);

@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: true
+      prerelease:
+        description: "Mark the release as a prerelease"
+        required: false
+        type: boolean
+        default: false
       build_cli:
         description: "Build G3MTool CLI"
         required: false
@@ -337,9 +342,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: ${{ inputs.release_name }}
           draft: false
-          prerelease: false
+          prerelease: ${{ inputs.prerelease }}
           generate_release_notes: true
-          make_latest: true
+          make_latest: ${{ !inputs.prerelease }}
           overwrite_files: true
           fail_on_unmatched_files: true
           files: release_assets/G3MTool-*

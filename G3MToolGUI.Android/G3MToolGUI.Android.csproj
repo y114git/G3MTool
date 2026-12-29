@@ -51,6 +51,7 @@
 
   <ItemGroup>
     <Compile Include="*.cs" />
+    <Compile Include="$(Cli)Services\Updates\*.cs" Link="Services\Updates\%(Filename)%(Extension)" />
     <Compile Include="$(Shared)**\*.cs" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared)Program.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="$(Cli)Services\Application\ToolPaths.cs;$(Cli)Services\Execution\XDeltaFile.cs;$(Cli)Services\Execution\ScriptOutputTarget.cs;$(Cli)Services\Patching\BatchPatchService.cs;$(Cli)Commands\InfoPrinter.cs;$(Cli)Commands\InfoResourceListing.cs" Link="Services\%(Filename)%(Extension)" />
     <AndroidAsset Include="..\LICENSE;..\THIRD_PARTY_NOTICES.md" Link="Assets\%(Filename)%(Extension)" />

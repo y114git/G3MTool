@@ -43,6 +43,7 @@
     <Using Include="G3MLib.Modding.XDelta" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\G3MToolCLI\Services\Updates\*.cs" Link="Services\Updates\%(Filename)%(Extension)" />
     <Compile Include="..\G3MToolCLI\Services\Application\ToolPaths.cs" Link="Services\ToolPaths.cs" />
     <Compile Include="..\G3MToolCLI\Services\Execution\XDeltaFile.cs" Link="Services\XDeltaFile.cs" />
     <Compile Include="..\G3MToolCLI\Services\Execution\ScriptOutputTarget.cs" Link="Services\ScriptOutputTarget.cs" />

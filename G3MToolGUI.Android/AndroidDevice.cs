@@ -24,6 +24,24 @@ internal static class AndroidDevice
         ? Environment.IsExternalStorageManager
         : ContextCompat.CheckSelfPermission(Activity, Manifest.Permission.WriteExternalStorage) == Permission.Granted;
 
+    public static bool Install(string path)
+    {
+        try
+        {
+            using var file = new Java.IO.File(path);
+            using var uri = FileProvider.GetUriForFile(Activity, Activity.PackageName + ".updates", file);
+            using var intent = new Intent(Intent.ActionView);
+            intent.SetDataAndType(uri, "application/vnd.android.package-archive");
+            intent.AddFlags(ActivityFlags.GrantReadUriPermission);
+            Activity.StartActivity(intent);
+            return true;
+        }
+        catch (Exception e) when (e is ActivityNotFoundException or Java.Lang.IllegalArgumentException or Java.Lang.SecurityException)
+        {
+            return false;
+        }
+    }
+
     public static void RequestFileAccess()
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(30))

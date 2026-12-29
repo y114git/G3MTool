@@ -47,6 +47,7 @@ public sealed partial class MainWindow : Window, IDisposable
         Closed += (_, _) => _operations.Dispose();
         Closing += (_, args) =>
         {
+            if (_installing) { args.Cancel = true; return; }
             if (!_isRunning) return;
             args.Cancel = true;
             _closeAfterOperation = true;
@@ -144,8 +145,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async Task RunOperationAsync()
     {
-        if (_isRunning) return;
+        if (_isRunning || _installing) return;
         _isRunning = true;
+        UpdatesButton.IsEnabled = false;
         RunButton.IsEnabled = false;
         OperationCard.IsEnabled = false;
         OperationProgress.IsIndeterminate = true;
@@ -166,6 +168,7 @@ public sealed partial class MainWindow : Window, IDisposable
         finally
         {
             _isRunning = false;
+            UpdatesButton.IsEnabled = !_checking;
             _cancellation?.Dispose();
             _cancellation = null;
             CancelButton.IsVisible = false;
@@ -184,7 +187,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ClearForm(object? sender, RoutedEventArgs e)
     {
-        if (_isRunning) return;
+        if (_isRunning || _installing) return;
         ResetOperationFields();
         CachePathBox.Text = string.Empty;
         XDeltaPathBox.Text = string.Empty;

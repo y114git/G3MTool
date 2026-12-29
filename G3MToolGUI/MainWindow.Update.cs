@@ -1,0 +1,166 @@
+using System.Reflection;
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using G3MLib.Modding.Logging;
+using G3MToolCLI.Services.Updates;
+
+namespace G3MToolGUI;
+
+public sealed partial class MainWindow
+{
+    private static readonly string SettingsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "G3MTool");
+    private static readonly string SettingsFile = Path.Combine(SettingsFolder, "updates.json");
+#if ANDROID
+    private static readonly string ApkFolder = Path.Combine(Path.GetTempPath(), "updates");
+#endif
+    private UpdateSettings _updates = new();
+    private bool _checking;
+    private bool _installing;
+
+    internal void StartUpdates(object? sender, RoutedEventArgs e)
+    {
+        Loaded -= StartUpdates;
+        Observe(StartUpdatesAsync());
+    }
+
+    private async Task StartUpdatesAsync()
+    {
+        try
+        {
+            if (File.Exists(SettingsFile)) _updates = JsonSerializer.Deserialize<UpdateSettings>(await File.ReadAllTextAsync(SettingsFile)) ?? new();
+#if ANDROID
+            if (Directory.Exists(ApkFolder))
+                foreach (var file in Directory.GetFiles(ApkFolder, "*.apk")) File.Delete(file);
+#else
+            UpdateInstaller.CleanUp();
+#endif
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            AddLog(new ModdingLogMessage { Level = ModdingLogLevel.Error, Message = e.Message });
+            return;
+        }
+        if (_updates.Startup) await CheckAsync(true);
+    }
+
+    private async Task SaveUpdatesAsync()
+    {
+        Directory.CreateDirectory(SettingsFolder);
+        await File.WriteAllTextAsync(SettingsFile + ".tmp", JsonSerializer.Serialize(_updates));
+        File.Move(SettingsFile + ".tmp", SettingsFile, true);
+    }
+
+    private void ShowUpdates(object? sender, RoutedEventArgs e) => Observe(ShowUpdatesAsync());
+
+    private async Task ShowUpdatesAsync()
+    {
+        var startup = new CheckBox { Content = "Check at startup", IsChecked = _updates.Startup };
+        var prereleases = new CheckBox { Content = "Include prereleases", IsChecked = _updates.Prereleases };
+        var dialog = UpdateDialog(out var panel);
+        panel.Children.Add(startup);
+        panel.Children.Add(prereleases);
+        var check = new Button { Content = "Check for updates", IsDefault = true };
+        var save = new Button { Content = "Save", IsCancel = true };
+        check.Click += (_, _) => dialog.Close("check");
+        save.Click += (_, _) => dialog.Close("save");
+        panel.Children.Add(check);
+        panel.Children.Add(save);
+        var choice = await dialog.ShowDialog<string>(this);
+        if (choice is null) return;
+        _updates = _updates with { Startup = startup.IsChecked == true, Prereleases = prereleases.IsChecked == true };
+        await SaveUpdatesAsync();
+        if (choice == "check") await CheckAsync(false);
+    }
+
+    private static Window UpdateDialog(out StackPanel panel)
+    {
+        panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 10 };
+        return new Window
+        {
+            Title = "G3MTool updates",
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            Content = new ScrollViewer { Content = panel }
+        };
+    }
+
+    private async Task CheckAsync(bool startup)
+    {
+        if (_checking || _isRunning) return;
+        _checking = true;
+        UpdatesButton.IsEnabled = false;
+        try
+        {
+            var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!SemVer.TryParse(version, out var current)) return;
+            if (!startup) ProgressText.Text = "Checking for updates…";
+            using var http = UpdateFeed.Client();
+            var offer = await UpdateFeed.GitHub("GUI").CheckAsync(http, current, _updates.Prereleases, UpdateFeed.CurrentOs, UpdateFeed.CurrentArch);
+            if (_isRunning || !IsLoaded) return;
+            if (offer is null)
+            {
+                if (!startup) ProgressText.Text = $"G3MTool GUI {current} is up to date.";
+                return;
+            }
+            if (startup && _updates.Skipped == offer.Version.ToString()) return;
+            var dialog = UpdateDialog(out var panel);
+            var action = OperatingSystem.IsAndroid() ? "Download the beta APK and open the Android installer?" : "Install and restart now?";
+            panel.Children.Add(new TextBlock { Text = $"G3MTool GUI {offer.Version} is available. You have {current}. {action}", TextWrapping = TextWrapping.Wrap });
+            foreach (var label in (string[])["Update", "Later", "Skip this version"])
+            {
+                var button = new Button { Content = label, IsCancel = label == "Later" };
+                button.Click += (_, _) => dialog.Close(label);
+                panel.Children.Add(button);
+            }
+            var choice = await dialog.ShowDialog<string>(this);
+            if (_isRunning || !IsLoaded) return;
+            ProgressText.Text = $"G3MTool GUI {offer.Version} is available.";
+            if (choice == "Skip this version")
+            {
+                _updates = _updates with { Skipped = offer.Version.ToString() };
+                await SaveUpdatesAsync();
+            }
+            if (choice != "Update") return;
+            _installing = true;
+            _cancellation = new CancellationTokenSource();
+            CancelButton.IsVisible = CancelButton.IsEnabled = true;
+            RunButton.IsEnabled = false;
+            ProgressText.Text = $"Downloading G3MTool GUI {offer.Version}…";
+#if ANDROID
+            var apk = await UpdateDownloader.DownloadAsync(http, offer, ApkFolder, _cancellation.Token);
+            if (!AndroidDevice.Install(apk)) OpenLink(offer.Url.AbsoluteUri);
+            ProgressText.Text = "Download complete.";
+#else
+            await UpdateInstaller.InstallAsync(http, offer, true, _cancellation.Token);
+            _installing = false;
+            Close();
+#endif
+        }
+        catch (OperationCanceledException) when (_installing && _cancellation?.IsCancellationRequested == true)
+        {
+            ProgressText.Text = "Update cancelled.";
+        }
+        catch (Exception e)
+        {
+            if (!_isRunning && (!startup || _installing)) ProgressText.Text = "Update failed: " + e.Message;
+            AddLog(new ModdingLogMessage { Level = ModdingLogLevel.Error, Message = "Update failed: " + e.Message });
+        }
+        finally
+        {
+            if (!_isRunning)
+            {
+                _cancellation?.Dispose();
+                _cancellation = null;
+                CancelButton.IsVisible = false;
+            }
+            _checking = _installing = false;
+            UpdatesButton.IsEnabled = RunButton.IsEnabled = !_isRunning;
+        }
+    }
+
+    private sealed record UpdateSettings(bool Startup = true, bool Prereleases = false, string? Skipped = null);
+}

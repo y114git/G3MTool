@@ -3,6 +3,8 @@ using Android.Content.PM;
 using Android.Runtime;
 using Avalonia.Android;
 
+[assembly: UsesPermission(global::Android.Manifest.Permission.Internet)]
+[assembly: UsesPermission(global::Android.Manifest.Permission.RequestInstallPackages)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.ManageExternalStorage)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
@@ -40,3 +42,7 @@ public sealed class ToolApplication(IntPtr javaReference, JniHandleOwnership tra
             .ConfigureFonts(manager => manager.AddFontCollection(new Avalonia.Media.Fonts.EmbeddedFontCollection(MonoKey, new Uri("file://" + MonoFile))));
     }
 }
+
+[global::Android.Content.ContentProviderAttribute(["space.y114.g3mtool.updates"], Exported = false, GrantUriPermissions = true)]
+[MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/update_paths")]
+public sealed class UpdateFileProvider : AndroidX.Core.Content.FileProvider;

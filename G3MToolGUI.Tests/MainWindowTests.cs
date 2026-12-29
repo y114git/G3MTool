@@ -32,6 +32,31 @@ public sealed class MainWindowTests : IDisposable
         Assert.True(typeof(App).Assembly.EntryPoint!.IsDefined(typeof(STAThreadAttribute), inherit: false));
 
     [Fact]
+    public async Task UpdateAndOperationCannotStartOverEachOther()
+    {
+        await using var session = HeadlessUnitTestSession.StartNew(typeof(MainWindowTests));
+        await session.Dispatch(async () =>
+        {
+            using var window = new MainWindow();
+            window.Show();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var running = typeof(MainWindow).GetField("_isRunning", Flags)!;
+            var installing = typeof(MainWindow).GetField("_installing", Flags)!;
+            var progress = window.FindControl<TextBlock>("ProgressText")!;
+            progress.Text = "Busy";
+            running.SetValue(window, true);
+            await (Task)typeof(MainWindow).GetMethod("CheckAsync", Flags)!.Invoke(window, [false])!;
+            Assert.Equal("Busy", progress.Text);
+            running.SetValue(window, false);
+            installing.SetValue(window, true);
+            await (Task)typeof(MainWindow).GetMethod("RunOperationAsync", Flags)!.Invoke(window, null)!;
+            Assert.Equal("Busy", progress.Text);
+            installing.SetValue(window, false);
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task OperationChangesAndFilePickersPreserveInputOutputRoles()
     {
         await using var session = HeadlessUnitTestSession.StartNew(typeof(MainWindowTests));
