@@ -65,6 +65,10 @@ public sealed class CliProcessTests
                 Assert.Contains(message, result.StandardError, StringComparison.Ordinal);
                 Assert.DoesNotContain("wr0ng", result.StandardError, StringComparison.Ordinal);
             }
+            // With no output named, the merged patch goes beside the archive, not into the temporary folder.
+            result = await RunToolAsync("patch", "merge", source, patch, patch);
+            Assert.True(result.ExitCode == 0, result.StandardError + result.StandardOutput);
+            Assert.Single(Directory.GetFiles(directory, "merged_*.g3mpatch"));
             result = await RunToolAsync("patch", "apply", original, patch, source + "/folder/data.win");
             Assert.NotEqual(0, result.ExitCode);
             Assert.DoesNotContain("s3 cr", result.StandardOutput + result.StandardError, StringComparison.Ordinal);

@@ -35,9 +35,8 @@ internal static class CliPaths
     {
         if (s_key is null)
         {
-            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "G3MTool", "apk-signing.pem");
-            LogService.Warning("The APK is signed with a local key. Uninstall an installed app with another signature before installing it.");
-            return ApkPackage.SigningPem(file);
+            LogService.Warning(ToolPaths.LocalKeyWarning);
+            return ToolPaths.LocalSigningKey();
         }
         var password = s_keyPassword ?? Environment.GetEnvironmentVariable(KeyPasswordVariable);
         try

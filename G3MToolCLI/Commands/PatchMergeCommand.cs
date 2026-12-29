@@ -38,13 +38,17 @@ internal static class PatchMergeCommand
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
             string? Out(Option<string?> option, Func<string, string> resolve) => parseResult.GetValue(option) is { } path ? resolve(path) : null;
+            var original = parseResult.GetRequiredValue(originalArg).ToString();
+            var outputPath = Out(outOption, paths.FileOutput);
+            var applyPath = Out(applyOption, paths.DataOutput);
+            if (outputPath is null && applyPath is null) outputPath = ToolPaths.MergeBesideArchive(original);
             await RunAsync(
-            paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
+            paths.Data(original),
             [.. (parseResult.GetValue(patchesArg) ?? []).Select(p => paths.Patch(p.ToString()))],
             new MergeOptions
             {
-                OutputPath = Out(outOption, paths.FileOutput),
-                ApplyPath = Out(applyOption, paths.DataOutput),
+                OutputPath = outputPath,
+                ApplyPath = applyPath,
                 UseCodeMerge = parseResult.GetValue(codeOption),
                 UsePropertyMerge = parseResult.GetValue(propertiesOption),
                 UseSequentialMerge = parseResult.GetValue(sequentialOption),

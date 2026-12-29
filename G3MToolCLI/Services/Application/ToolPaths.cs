@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using G3MLib.Packages;
 
@@ -13,7 +14,11 @@ internal sealed class ToolPaths(Func<string, string?> password, Func<string> sig
     private readonly ArchivePaths archives = new(cancellationToken) { Password = password, SigningKey = signingKey, Choose = choose };
     private readonly List<(string Temporary, string Shown)> _shown = [];
 
-    public bool HasApkOutput => archives.HasApkOutput;
+    public const string LocalKeyWarning = "The APK is signed with a local key. Uninstall an installed app with another signature before installing it.";
+
+    /// <summary>The key made once for this user, kept with the program's data.</summary>
+    public static string LocalSigningKey() => ApkPackage.SigningPem(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "G3MTool", "apk-signing.pem"));
 
     /// <summary>A data file: an archive or APK named alone stands for the data file inside.</summary>
     public string Data(string path) => Resolve(path, () => archives.Input(path));
@@ -32,6 +37,22 @@ internal sealed class ToolPaths(Func<string, string?> password, Func<string> sig
     public string FileOutput(string path) => ArchivePaths.IsArchive(path) ? path : DataOutput(path);
 
     public string FolderOutput(string path) => Resolve(path, () => archives.Output(path, directory: true));
+
+    /// <summary>
+    /// For a result that would go next to <paramref name="input"/>: the file <paramref name="name"/> beside its archive,
+    /// as the folder of an extracted file is temporary. Null for a plain path.
+    /// </summary>
+    public static string? BesideArchive(string input, string name)
+    {
+        if (!ArchivePaths.IsArchivePath(input)) return null;
+        var folder = Path.GetFullPath(input);
+        do folder = Path.GetDirectoryName(folder);
+        while (!Directory.Exists(folder));
+        return Path.Combine(folder, name);
+    }
+
+    public static string? MergeBesideArchive(string original) =>
+        BesideArchive(original, "merged_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".g3mpatch");
 
     public Task CommitAsync() => archives.CommitAsync();
 
