@@ -53,10 +53,8 @@ internal sealed class ToolPaths : IDisposable
     /// </summary>
     public static string? BesideArchive(string input, string name)
     {
-        if (!ArchivePaths.IsArchivePath(input)) return null;
-        var folder = Path.GetFullPath(input);
-        do folder = Path.GetDirectoryName(folder);
-        while (folder is not null && !Directory.Exists(folder));
+        if (ArchivePaths.OuterArchive(input) is not { } archive) return null;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(archive));
         // Nothing is left of the path when its drive went away meanwhile.
         return Path.Combine(folder ?? throw new DirectoryNotFoundException($"The folder of {ArchivePaths.Mask(input)} is gone."), name);
     }
@@ -94,17 +92,22 @@ internal sealed class ToolPaths : IDisposable
     /// </summary>
     public string[] XDeltaArguments(string[] args)
     {
+        string[] result = [.. args];
         List<int> files = [];
         List<int> values = [];
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] is "-s" or "-m" && i + 1 < args.Length) values.Add(++i);
+            else if (args[i].Length > 2 && args[i][..2] is "-s" or "-m")
+            {
+                var source = args[i][(args[i][2] == '=' ? 3 : 2)..];
+                if (ArchivePaths.IsArchivePath(source)) result[i] = args[i][..2] + Raw(source);
+            }
             else if (!args[i].StartsWith('-')) files.Add(i);
         }
 
         // xdelta takes "input output": a single file is what it reads.
         var output = files.Count > 1 ? files[^1] : -1;
-        string[] result = [.. args];
         foreach (var i in values.Concat(files))
             result[i] = !ArchivePaths.IsArchivePath(args[i], output: i == output) ? args[i] : i == output ? FileOutput(args[i]) : Raw(args[i]);
         return result;

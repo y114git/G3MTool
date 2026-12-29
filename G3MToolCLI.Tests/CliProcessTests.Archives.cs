@@ -40,6 +40,42 @@ public sealed partial class CliProcessTests
         return result.StandardError + result.StandardOutput;
     }
 
+    [Theory]
+    [InlineData("-s")]
+    [InlineData("-s=")]
+    public async Task AttachedXDeltaSourcesAreExtracted(string option)
+    {
+        using var files = new ArchiveFixture();
+        var (original, modified) = files.Data();
+        var source = files.Zip("source.zip", ("data.win", original));
+        var delta = files.File("change.delta");
+        var text = await SucceedAsync("execute", "xdelta", "--json", "--", "-e", option + source + "(marker)/data.win", modified, delta);
+        Assert.DoesNotContain("marker", text, StringComparison.Ordinal);
+        Assert.True(File.Exists(delta));
+    }
+
+    [Fact]
+    public void APasswordCannotMoveTheDefaultOutputFolder()
+    {
+        using var files = new ArchiveFixture();
+        var archive = files.Zip("parent.zip");
+        Assert.Equal(files.File("report.txt"), Services.Application.ToolPaths.BesideArchive(archive + "(x/../../z)/abc.win", "report.txt"));
+    }
+
+    [Fact]
+    public async Task ScriptsReceiveAnAbsoluteDataPath()
+    {
+        using var files = new ArchiveFixture();
+        var (original, _) = files.Data();
+        var token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(files.File("plain.csx"), "File.WriteAllText(Path.Combine(OutputDir, \"path.txt\"), DataFilePath);", token);
+        var result = await RunToolInDirectoryAsync(files.Root, "execute", "plain.csx", "--data", "data.win", "--output", "exports/", "--json");
+        Assert.True(result.ExitCode == 0, result.StandardError + result.StandardOutput);
+        using var json = System.Text.Json.JsonDocument.Parse(result.StandardOutput);
+        Assert.Equal(original, json.RootElement.GetProperty("data").GetString());
+        Assert.Equal(original, await File.ReadAllTextAsync(files.File("exports/path.txt"), token));
+    }
+
     [Fact]
     public async Task PasswordsNeverBecomeFoldersOrMessages()
     {

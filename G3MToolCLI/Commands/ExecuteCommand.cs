@@ -68,7 +68,7 @@ public static class ExecuteCommand
         using var paths = CliPaths.Create();
         using var shown = paths.ShowTypedPaths();
         script = paths.Raw(script);
-        if (dataPath is not null) dataPath = paths.Data(dataPath);
+        if (dataPath is not null) dataPath = Path.GetFullPath(paths.Data(dataPath));
         if (input is not null) args = [Path.GetFullPath(paths.Folder(input)), .. args];
         if (!string.IsNullOrWhiteSpace(output)) output = ScriptOutputTarget.IsFolder(output) ? paths.FolderOutput(output) : paths.DataOutput(output);
         var (savePath, exportDirectory) = ScriptOutputTarget.Resolve(output);
