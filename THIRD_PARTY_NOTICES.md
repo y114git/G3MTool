@@ -93,6 +93,20 @@ If you redistribute a release archive, include:
 - License: MIT
 - License text: `licenses/MIT.txt`
 
+### SharpCompress
+
+- Version: `0.50.12`
+- Comes with G3MLib, for reading archives.
+- License: MIT
+- License text: `licenses/MIT.txt`
+
+### BouncyCastle.Cryptography
+
+- Version: `2.7.0`
+- Comes with G3MLib, for signing keys and APK signatures.
+- License: MIT
+- License text: `licenses/MIT.txt`
+
 ## Notes
 
 - Test-only packages are not listed here.
