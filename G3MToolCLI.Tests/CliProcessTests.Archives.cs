@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 
 namespace G3MToolCLI.Tests;
 
@@ -122,19 +124,21 @@ public sealed partial class CliProcessTests
         Assert.DoesNotContain("Warning", text, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task AKeyInAnArchiveAndAKeyWithItsOwnPasswordSignAnApk()
+    [Theory]
+    [InlineData("RSA")]
+    [InlineData("EC")]
+    public async Task AKeyInAnArchiveAndAKeyWithItsOwnPasswordSignAnApk(string algorithm)
     {
         using var files = new ArchiveFixture();
         var (original, modified) = files.Data();
         var patch = files.File("change.g3mpatch");
         await SucceedAsync("patch", "create", original, modified, patch);
-        using var rsa = System.Security.Cryptography.RSA.Create(2048);
-        using var certificate = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=Mine", rsa,
-            System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1)
-            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        using AsymmetricAlgorithm key = algorithm == "RSA" ? RSA.Create(2048) : ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = key is RSA rsa ? new CertificateRequest("CN=Mine", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+            : new CertificateRequest("CN=Mine", (ECDsa)key, HashAlgorithmName.SHA256);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
         var store = new Org.BouncyCastle.Security.JksStore();
-        store.SetKeyEntry("mine", Org.BouncyCastle.Security.PrivateKeyFactory.CreateKey(rsa.ExportPkcs8PrivateKey()), "entry-pw".ToCharArray(),
+        store.SetKeyEntry("mine", Org.BouncyCastle.Security.PrivateKeyFactory.CreateKey(key.ExportPkcs8PrivateKey()), "entry-pw".ToCharArray(),
             [new Org.BouncyCastle.X509.X509Certificate(certificate.RawData)]);
         await using (var stream = File.Create(files.File("mine.jks"))) store.Save(stream, "store-pw".ToCharArray());
         var keys = files.Zip("keys.zip", ("mine.jks", files.File("mine.jks")));
@@ -150,7 +154,7 @@ public sealed partial class CliProcessTests
         finally { Environment.SetEnvironmentVariable("G3MTOOL_KEY_ENTRY_PASSWORD", null); }
 
         await using var built = await ZipFile.OpenReadAsync(apk, TestContext.Current.CancellationToken);
-        Assert.NotNull(built.GetEntry("META-INF/CERT.RSA"));
+        Assert.NotNull(built.GetEntry("META-INF/CERT." + algorithm));
     }
 
     [Fact]
