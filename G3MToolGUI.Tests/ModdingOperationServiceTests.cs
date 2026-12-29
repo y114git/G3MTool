@@ -967,4 +967,43 @@ public sealed class ModdingOperationServiceTests
         using var output = File.Create(outputPath);
         GameMakerIO.Write(output, data);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABatchIntoAnArchiveKeepsWhatItFinished(bool cancel)
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-gui-batch-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "original.win");
+            CreateRoomData(original);
+            var script = Path.Combine(directory, "first.csx");
+            await File.WriteAllTextAsync(script, "Data.Rooms[1].Width = 123;", TestContext.Current.CancellationToken);
+            var other = Path.Combine(directory, "second.csx");
+            await File.WriteAllTextAsync(other, "Data.Rooms[1].Height = 456;", TestContext.Current.CancellationToken);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            using var service = new ModdingOperationService();
+            if (cancel) service.ProgressChanged += progress => { if (progress.Current == 1 && progress.Total == 2) stop.Cancel(); };
+            var output = Path.Combine(directory, "out.zip");
+            // Without the cancellation, the second input is one that cannot be taken out of its archive.
+            var second = cancel ? other : Path.Combine(directory, "none.zip") + "(secret)/second.csx";
+
+            var result = await service.RunAsync(new()
+            {
+                Operation = ModdingOperation.BatchCreate,
+                OriginalPath = original,
+                InputPaths = [script, second],
+                OutputPath = output + "/patches",
+                ContinueOnError = true
+            }, stop.Token);
+
+            Assert.False(result.Success);
+            Assert.DoesNotContain("secret", result.Summary, StringComparison.Ordinal);
+            Assert.Single(result.Outputs);
+            await using var zip = await System.IO.Compression.ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken);
+            Assert.Equal("patches/first.g3mpatch", Assert.Single(zip.Entries).FullName);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
 }

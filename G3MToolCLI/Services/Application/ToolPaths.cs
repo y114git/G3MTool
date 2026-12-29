@@ -90,7 +90,7 @@ internal sealed class ToolPaths : IDisposable
 
     /// <summary>
     /// The arguments of xdelta with the paths into archives replaced by files: what it reads is extracted, and what it writes is put in
-    /// its archive by <see cref="CommitAsync"/>.
+    /// its archive by <see cref="CommitAsync()"/>.
     /// </summary>
     public string[] XDeltaArguments(string[] args)
     {
@@ -111,6 +111,8 @@ internal sealed class ToolPaths : IDisposable
     }
 
     public Task CommitAsync() => archives.CommitAsync();
+
+    public Task CommitAsync(CancellationToken cancellationToken) => archives.CommitAsync(cancellationToken);
 
     public string Shown(string text)
     {

@@ -45,7 +45,8 @@ public sealed partial class ModdingOperationService
         {
             // The first argument of a script is its input folder.
             ModdingOperation.RunScript => [.. request.InputPaths.Select((argument, index) => index == 0 && ArchivePaths.IsArchivePath(argument) ? paths.Folder(argument) : argument)],
-            ModdingOperation.BatchMerge => request.InputPaths,
+            // Batch inputs are opened job by job, so that one that cannot be is one failed job.
+            ModdingOperation.BatchCreate or ModdingOperation.BatchApply or ModdingOperation.BatchMerge => request.InputPaths,
             _ => [.. request.InputPaths.Select(paths.Patch)]
         };
         var output = Optional(request.OutputPath, operation switch
@@ -65,10 +66,11 @@ public sealed partial class ModdingOperationService
             Operation = operation,
             // A trailing comma or blank entry in a set line is not a patch; the CLI keeps its stricter parsing.
             MergeSets = operation != ModdingOperation.BatchMerge ? [] :
-                [.. request.InputPaths.Select(line => (IReadOnlyList<string>)[.. ArchivePaths.SplitList(line).Where(item => item.Length != 0).Select(paths.Patch)]).Where(set => set.Count != 0)],
+                [.. request.InputPaths.Select(line => (IReadOnlyList<string>)[.. ArchivePaths.SplitList(line).Where(item => item.Length != 0)]).Where(set => set.Count != 0)],
             OriginalPath = original,
             PrimaryPath = primary,
             InputPaths = inputs,
+            OpenInput = paths.Patch,
             OutputPath = output,
             CacheDirectory = request.CacheDirectory,
             XDeltaPath = request.XDeltaPath,

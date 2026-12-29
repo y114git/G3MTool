@@ -8,7 +8,7 @@ public sealed partial class ModdingOperationService
 {
     private async Task<ModdingOperationResult> BatchCreateAsync(ModdingOperationRequest request, CancellationToken cancellationToken)
     {
-        var error = RequireFile(request.OriginalPath, "Original data file") ?? RequireAtLeast(request.InputPaths, 1, "inputs") ?? RequireDirectory(request.OutputPath) ?? string.Empty;
+        var error = RequireFile(request.OriginalPath, "Original data file") ?? (request.InputPaths.Count == 0 ? "Choose at least 1 inputs." : null) ?? RequireDirectory(request.OutputPath) ?? string.Empty;
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
         if (request.IncludeXDeltaFallback && request.CreateXDelta) return ModdingOperationResult.Failure("XDelta output cannot include an XDelta fallback.");
         LogService.SetOperation("Creating patch batch");
@@ -17,7 +17,7 @@ public sealed partial class ModdingOperationService
 
     private async Task<ModdingOperationResult> BatchApplyAsync(ModdingOperationRequest request, CancellationToken cancellationToken)
     {
-        var error = RequireFile(request.OriginalPath, "Original data file") ?? RequireAtLeast(request.InputPaths, 1, "patches") ?? RequireDirectory(request.OutputPath) ?? string.Empty;
+        var error = RequireFile(request.OriginalPath, "Original data file") ?? (request.InputPaths.Count == 0 ? "Choose at least 1 patches." : null) ?? RequireDirectory(request.OutputPath) ?? string.Empty;
         if (error.Length != 0) return ModdingOperationResult.Failure(error);
         LogService.SetOperation("Applying patch batch");
         return Describe(await BatchPatchService.ApplyBatchAsync(request.InputPaths, BatchOptions(request, request.OutputPath, null, cancellationToken)));
@@ -34,6 +34,7 @@ public sealed partial class ModdingOperationService
     private BatchOptions BatchOptions(ModdingOperationRequest request, string? outDir, string? applyDir, CancellationToken cancellationToken) => new()
     {
         OriginalPath = request.OriginalPath,
+        Open = request.OpenInput,
         OutDir = outDir,
         ApplyDir = applyDir,
         CacheOptions = CacheOptions(request),

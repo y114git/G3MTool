@@ -44,6 +44,8 @@ public sealed class ModdingOperationRequest
     public bool ContinueOnError { get; init; }
     public bool FullReport { get; init; }
     public bool FullListing { get; init; }
+    /// <summary>Takes a batch input out of its archive, when its job comes.</summary>
+    internal Func<string, string> OpenInput { get; init; } = path => path;
 }
 
 public sealed record ModdingOperationResult(bool Success, string Summary, IReadOnlyList<string> Outputs)
@@ -93,7 +95,8 @@ public sealed partial class ModdingOperationService : IDisposable
                 _ => ModdingOperationResult.Failure("Unsupported operation.")
             };
             // A batch keeps the jobs that succeeded.
-            if (result.Success || result.Outputs.Count > 0) await paths.CommitAsync();
+            var batch = request.Operation is ModdingOperation.BatchCreate or ModdingOperation.BatchApply or ModdingOperation.BatchMerge;
+            if (result.Success || result.Outputs.Count > 0) await paths.CommitAsync(batch ? CancellationToken.None : cancellationToken);
             return new(result.Success, Shown(result.Summary), [.. result.Outputs.Select(Shown)]);
         }
         catch (OperationCanceledException)

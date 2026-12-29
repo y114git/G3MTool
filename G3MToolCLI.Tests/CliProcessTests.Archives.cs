@@ -134,4 +134,24 @@ public sealed partial class CliProcessTests
 
         await SucceedAsync("patch", "batch", "merge", original, locked + "(a,b)/p.g3mpatch," + patch, "--apply", files.File("data"));
     }
+
+    [Fact]
+    public async Task ABatchGoesOnPastAnInputThatCannotBeExtracted()
+    {
+        using var files = new ArchiveFixture();
+        var (original, modified) = files.Data();
+        var patch = files.File("change.g3mpatch");
+        await SucceedAsync("patch", "create", original, modified, patch);
+        var zip = files.Zip("patches.zip", ("change.g3mpatch", patch));
+        var missing = zip + "/missing.g3mpatch";
+
+        var text = await FailAsync("patch", "batch", "apply", original, missing, patch, "--out-dir", files.File("applied"), "--continue-on-error");
+        Assert.Contains("1/2 succeeded", text, StringComparison.Ordinal);
+        Assert.Contains("missing.g3mpatch", text, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFiles(files.File("applied")));
+
+        text = await FailAsync("patch", "batch", "merge", original, missing + "," + patch, patch + "," + patch, "--apply", files.File("merged"), "--continue-on-error");
+        Assert.Contains("1/2 succeeded", text, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFiles(files.File("merged")));
+    }
 }

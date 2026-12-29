@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using G3MLib.Packages;
 using G3MToolCLI.Services.Execution;
 
 namespace G3MToolCLI.Services.Patching;
@@ -20,6 +21,8 @@ internal sealed class BatchOptions
     /// <summary>When set, a cancelled run returns what it finished (see <see cref="BatchResult.Cancelled"/>) instead of throwing.</summary>
     public bool ReturnOnCancel { get; init; }
     public required string OriginalPath { get; init; }
+    /// <summary>Turns a typed input into the file to read, which may mean taking it out of an archive.</summary>
+    public Func<string, string> Open { get; init; } = path => path;
     public string? OutDir { get; init; }
     public string? ApplyDir { get; init; }
     public G3MCacheOptions? CacheOptions { get; init; }
@@ -47,7 +50,7 @@ internal sealed record BatchItemResult
 
 internal sealed class BatchResult
 {
-    public bool Success => Failed == 0;
+    public bool Success => Failed == 0 && !Cancelled;
     public int Total { get; init; }
     public int Completed { get; set; }
     public int Failed { get; set; }
@@ -58,21 +61,19 @@ internal sealed class BatchResult
 
 internal static class BatchPatchService
 {
-    private sealed record Job(int Index, string Kind, string Key, string[] Inputs, string[] Outputs);
+    private sealed record Job(int Index, string Kind, string Key, string[] Inputs, string[] Outputs, string? Error = null);
 
     public static Task<BatchResult> ApplyBatchAsync(IReadOnlyList<string> patchPaths, BatchOptions options)
     {
         var outputDirectory = RequireOutputDirectory(options);
-        var inputs = NormalizeFiles(patchPaths, "patch");
-        return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, $"{Name(options.OriginalPath)}_{Name(input)}{Extension(options.OriginalPath)}"), "apply", [options.XdeltaFallback], options.CancellationToken), inputs.Count, options, ApplyAsync);
+        return RunAsync(CreateJobsAsync(patchPaths, "patch", options, input => Path.Combine(outputDirectory, $"{Name(options.OriginalPath)}_{Name(input)}{Extension(options.OriginalPath)}"), "apply", [options.XdeltaFallback]), patchPaths.Count, options, ApplyAsync);
     }
 
     public static Task<BatchResult> CreateBatchAsync(IReadOnlyList<string> modifiedPaths, BatchOptions options)
     {
         var outputDirectory = RequireOutputDirectory(options);
-        var inputs = NormalizeFiles(modifiedPaths, "modified");
         var extension = options.CreateXdelta ? ".xdelta" : ".g3mpatch";
-        return RunAsync(CreateJobsAsync(inputs, options.OriginalPath, input => Path.Combine(outputDirectory, Name(input) + extension), "create", [options.CreateXdelta, options.IncludeXdeltaFallback], options.CancellationToken), inputs.Count, options, CreateAsync);
+        return RunAsync(CreateJobsAsync(modifiedPaths, "modified", options, input => Path.Combine(outputDirectory, Name(input) + extension), "create", [options.CreateXdelta, options.IncludeXdeltaFallback]), modifiedPaths.Count, options, CreateAsync);
     }
 
     public static async Task<BatchResult> MergeBatchAsync(IReadOnlyList<IReadOnlyList<string>> sets, BatchOptions options)
@@ -89,14 +90,20 @@ internal static class BatchPatchService
         var patchDirectory = string.IsNullOrWhiteSpace(options.OutDir) ? null : Path.GetFullPath(options.OutDir);
         if (patchDirectory is not null) Directory.CreateDirectory(patchDirectory);
 
-        List<string[]> sets = [.. CheckSets(specifications).Select(paths => NormalizeFiles(paths, "merge patch").ToArray())];
-        var hashes = await HashAsync([options.OriginalPath, .. sets.SelectMany(set => set)], options.CancellationToken);
+        var sets = CheckSets(specifications).Select(paths => OpenInputs(paths, "merge patch", options)).ToList();
+        var hashes = await HashAsync([options.OriginalPath, .. sets.SelectMany(set => set.Error is null ? set.Files : [])], options.CancellationToken);
         var originalHash = hashes[Path.GetFullPath(options.OriginalPath)];
         var jobs = new List<Job>(sets.Count);
         var usedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < sets.Count; index++)
         {
-            var stem = $"merge_{index + 1:000}_{string.Join("_", sets[index].Select(Name).Take(5))}";
+            var (files, error) = sets[index];
+            if (error is not null)
+            {
+                jobs.Add(new(index + 1, "merge", "", files, [], error));
+                continue;
+            }
+            var stem = $"merge_{index + 1:000}_{string.Join("_", files.Select(Name).Take(5))}";
             string[] outputs;
             for (var suffix = 1; ; suffix++)
             {
@@ -110,22 +117,28 @@ internal static class BatchPatchService
                 foreach (var path in outputs) usedOutputs.Add(path);
                 break;
             }
-            jobs.Add(new(index + 1, "merge", Key("merge", originalHash, string.Join(">", sets[index].Select(path => hashes[path])), options.UseCodeMerge, options.UsePropertyMerge), sets[index], outputs));
+            jobs.Add(new(index + 1, "merge", Key("merge", originalHash, string.Join(">", files.Select(path => hashes[path])), options.UseCodeMerge, options.UsePropertyMerge), files, outputs));
         }
         return await RunAsync(jobs, options, MergeAsync);
     }
 
-    private static async Task<List<Job>> CreateJobsAsync(IEnumerable<string> inputs, string originalPath, Func<string, string> output, string kind, object[] keyParts, CancellationToken cancellationToken)
+    private static async Task<List<Job>> CreateJobsAsync(IReadOnlyList<string> inputs, string label, BatchOptions options, Func<string, string> output, string kind, object[] keyParts)
     {
-        ValidateOriginal(originalPath);
-        List<string> inputList = [.. inputs];
-        var hashes = await HashAsync([originalPath, .. inputList], cancellationToken);
-        var originalHash = hashes[Path.GetFullPath(originalPath)];
+        ValidateOriginal(options.OriginalPath);
+        var opened = inputs.Select(input => OpenInputs([input], label, options)).ToList();
+        var hashes = await HashAsync([options.OriginalPath, .. opened.SelectMany(input => input.Error is null ? input.Files : [])], options.CancellationToken);
+        var originalHash = hashes[Path.GetFullPath(options.OriginalPath)];
         var usedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var jobs = new List<Job>(inputList.Count);
-        for (var index = 0; index < inputList.Count; index++)
+        var jobs = new List<Job>(opened.Count);
+        for (var index = 0; index < opened.Count; index++)
         {
-            var input = inputList[index];
+            var (files, error) = opened[index];
+            var input = files[0];
+            if (error is not null)
+            {
+                jobs.Add(new(index + 1, kind, "", files, [], error));
+                continue;
+            }
             var candidate = output(input);
             var uniqueOutput = UniquePath(candidate, usedOutputs);
             jobs.Add(new(index + 1, kind, Key([.. keyParts, originalHash, hashes[input]]), [input], [uniqueOutput]));
@@ -152,7 +165,11 @@ internal static class BatchPatchService
             try
             {
                 options.CancellationToken.ThrowIfCancellationRequested();
-                if (canReuse && completed.TryGetValue(job.Key, out var previous))
+                if (job.Error is not null)
+                {
+                    item = Failed(job, job.Error, 0);
+                }
+                else if (canReuse && completed.TryGetValue(job.Key, out var previous))
                 {
                     try
                     {
@@ -166,7 +183,17 @@ internal static class BatchPatchService
                 }
                 else
                 {
-                    item = await execute(job, options);
+                    try
+                    {
+                        item = await execute(job, options);
+                        // A job stopped by the cancellation is unfinished, however it reported that.
+                        if (!item.Success) options.CancellationToken.ThrowIfCancellationRequested();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        DeleteFiles(job.Outputs); // half an output must not stay, nor go into an archive
+                        throw;
+                    }
                     if (item.Success && canReuse) completed.TryAdd(job.Key, item);
                 }
             }
@@ -274,12 +301,26 @@ internal static class BatchPatchService
         return sets;
     }
 
-    private static List<string> NormalizeFiles(IEnumerable<string> paths, string label)
+    // With ContinueOnError an input that cannot be opened fails its own job: its files are then the typed paths, to report them.
+    private static (string[] Files, string? Error) OpenInputs(IReadOnlyList<string> paths, string label, BatchOptions options)
+    {
+        try
+        {
+            return ([.. NormalizeFiles(paths, label, options.Open)], null);
+        }
+        catch (Exception exception) when (options.ContinueOnError && exception is not OperationCanceledException)
+        {
+            return ([.. paths.Select(ArchivePaths.Mask)], exception.Message);
+        }
+    }
+
+    private static List<string> NormalizeFiles(IEnumerable<string> paths, string label, Func<string, string> open)
     {
         var result = new List<string>();
         foreach (var path in paths)
         {
-            var fullPath = Path.GetFullPath(path.Trim());
+            var typed = path.Trim();
+            var fullPath = Path.GetFullPath(typed.Length == 0 ? typed : open(typed));
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(fullPath)) throw new FileNotFoundException($"{label} file not found: {fullPath}", fullPath);
             result.Add(fullPath);
         }
@@ -325,6 +366,18 @@ internal static class BatchPatchService
         }
         return [.. target];
     }
+    private static void DeleteFiles(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            try { File.Delete(path); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                G3MLib.Modding.Logging.LogService.Warning($"Could not delete the unfinished output {path}.");
+            }
+        }
+    }
+
     private static void DeleteDirectory(string? path)
     {
         try { if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path)) Directory.Delete(path, true); }

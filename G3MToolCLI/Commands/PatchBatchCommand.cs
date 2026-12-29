@@ -41,8 +41,10 @@ internal static class PatchBatchCommand
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
             var patches = parseResult.GetValue(patchesArg) ?? [];
-            var result = await BatchPatchService.ApplyBatchAsync([.. patches.Select(p => paths.Patch(p.ToString()))], new BatchOptions
+            var result = await BatchPatchService.ApplyBatchAsync([.. patches.Select(p => p.ToString())], new BatchOptions
             {
+                Open = paths.Patch,
+                ReturnOnCancel = true,
                 Host = CliBatchHost.Create(),
                 OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
                 OutDir = paths.FolderOutput(parseResult.GetRequiredValue(outDirOption).ToString()),
@@ -51,7 +53,8 @@ internal static class PatchBatchCommand
                 CancellationToken = Program.Cancellation,
                 XdeltaFallback = parseResult.GetValue(xdeltaFallbackOption)
             });
-            if (result.Completed > 0) await paths.CommitAsync();
+            // What finished is kept, also after a cancellation.
+            if (result.Completed > 0) await paths.CommitAsync(CancellationToken.None);
             WriteBatchResult("patch batch apply", result);
         });
         return command;
@@ -91,8 +94,10 @@ internal static class PatchBatchCommand
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
             var modified = parseResult.GetValue(modifiedArg) ?? [];
-            var result = await BatchPatchService.CreateBatchAsync([.. modified.Select(p => paths.Patch(p.ToString()))], new BatchOptions
+            var result = await BatchPatchService.CreateBatchAsync([.. modified.Select(p => p.ToString())], new BatchOptions
             {
+                Open = paths.Patch,
+                ReturnOnCancel = true,
                 Host = CliBatchHost.Create(),
                 OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
                 OutDir = paths.FolderOutput(parseResult.GetRequiredValue(outDirOption).ToString()),
@@ -102,7 +107,8 @@ internal static class PatchBatchCommand
                 IncludeXdeltaFallback = xdeltaFallback,
                 CreateXdelta = xdeltaOutput
             });
-            if (result.Completed > 0) await paths.CommitAsync();
+            // What finished is kept, also after a cancellation.
+            if (result.Completed > 0) await paths.CommitAsync(CancellationToken.None);
             WriteBatchResult("patch batch create", result);
         });
         return command;
@@ -137,9 +143,11 @@ internal static class PatchBatchCommand
         {
             using var paths = CliPaths.Create();
             using var shown = paths.ShowTypedPaths();
-            var sets = (parseResult.GetValue(setsArg) ?? []).Select(set => (IReadOnlyList<string>)[.. ArchivePaths.SplitList(set).Select(paths.Patch)]).ToList();
+            var sets = (parseResult.GetValue(setsArg) ?? []).Select(ArchivePaths.SplitList).ToList();
             var result = await BatchPatchService.MergeBatchAsync(sets, new BatchOptions
             {
+                Open = paths.Patch,
+                ReturnOnCancel = true,
                 Host = CliBatchHost.Create(),
                 OriginalPath = paths.Data(parseResult.GetRequiredValue(originalArg).ToString()),
                 OutDir = parseResult.GetValue(outOption) is { } patchDir ? paths.FolderOutput(patchDir.ToString()) : null,
@@ -151,7 +159,8 @@ internal static class PatchBatchCommand
                 UsePropertyMerge = parseResult.GetValue(propertiesOption),
                 WriteReports = parseResult.GetValue(reportOption)
             });
-            if (result.Completed > 0) await paths.CommitAsync();
+            // What finished is kept, also after a cancellation.
+            if (result.Completed > 0) await paths.CommitAsync(CancellationToken.None);
             WriteBatchResult("patch batch merge", result);
         });
         return command;
