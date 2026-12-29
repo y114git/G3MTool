@@ -231,7 +231,7 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
     private void OpenBoosty(object? sender, RoutedEventArgs e) => OpenLink("https://boosty.to/y114");
-    private void OpenTelegram(object? sender, RoutedEventArgs e) => OpenLink("https://t.me/y_maintg");
+    private void OpenTelegram(object? sender, RoutedEventArgs e) => OpenLink("https://t.me/y_hometg");
     private void OpenDiscord(object? sender, RoutedEventArgs e) => OpenLink("https://discord.gg/2MFdvFfD9a");
     private void OpenWebsite(object? sender, RoutedEventArgs e) => OpenLink("https://y114.space");
 
