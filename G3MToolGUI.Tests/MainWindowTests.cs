@@ -194,6 +194,36 @@ public sealed class MainWindowTests : IDisposable
         }, TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task ArchiveDialogsAskForTheEntryAndHideThePassword()
+    {
+        await using var session = HeadlessUnitTestSession.StartNew(typeof(MainWindowTests));
+        await session.Dispatch(async () =>
+        {
+            var window = new MainWindow();
+            window.Show();
+            try
+            {
+                Task<string?> Show(string method, params object[] arguments) => (Task<string?>)typeof(MainWindow)
+                    .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, arguments)!;
+                void Click(string name) => window.OwnedWindows[0].GetVisualDescendants().OfType<Button>()
+                    .Single(button => button.Name == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+                var entry = Show("ShowEntryChoiceAsync", (IReadOnlyList<string>)["data.win", "game.droid"]);
+                window.OwnedWindows[0].GetVisualDescendants().OfType<ListBox>().Single().SelectedIndex = 1;
+                Click("EntryAccept");
+                Assert.Equal("game.droid", await entry);
+
+                var password = Show("ShowScriptInputAsync", "Archive password", "Password for pack.zip", "", false, false, true);
+                var box = window.OwnedWindows[0].GetVisualDescendants().OfType<TextBox>().Single();
+                Assert.NotEqual(default, box.PasswordChar);
+                Click("ScriptCancel");
+                Assert.Null(await password);
+            }
+            finally { window.Close(); }
+        }, TestContext.Current.CancellationToken);
+    }
+
     private static T Mock<T>(Func<string, object?[]?, object?> invoke) where T : class
     {
         var proxy = DispatchProxy.Create<T, StorageProxy>();

@@ -31,6 +31,9 @@ public sealed class ModdingOperationRequest
     public string XDeltaPath { get; init; } = string.Empty;
     public string TimeLimit { get; init; } = string.Empty;
     public string ReportPath { get; init; } = string.Empty;
+    public string KeyPath { get; init; } = string.Empty;
+    public string KeyAlias { get; init; } = string.Empty;
+    public string KeyPassword { get; init; } = string.Empty;
     public bool UseCodeMerge { get; init; }
     public bool UsePropertyMerge { get; init; }
     public bool UseSequentialMerge { get; init; }
@@ -66,7 +69,10 @@ public sealed partial class ModdingOperationService : IDisposable
         {
             if (request.Operation is not (ModdingOperation.Inspect or ModdingOperation.ValidatePatch or ModdingOperation.Compare or ModdingOperation.RunProgram))
                 EmbeddedXDeltaPathProvider.TryConfigure();
-            return request.Operation switch
+            using var paths = CreatePaths(request, cancellationToken);
+            _shown = paths.Shown;
+            request = Resolve(request, paths);
+            var result = request.Operation switch
             {
                 ModdingOperation.CreatePatch => await CreatePatchAsync(request, cancellationToken),
                 ModdingOperation.ApplyPatch => await ApplyPatchAsync(request, cancellationToken),
@@ -84,6 +90,9 @@ public sealed partial class ModdingOperationService : IDisposable
                 ModdingOperation.RunProgram => await RunProgramAsync(request, cancellationToken),
                 _ => ModdingOperationResult.Failure("Unsupported operation.")
             };
+            // A batch keeps the jobs that succeeded.
+            if (result.Success || result.Outputs.Count > 0) await paths.CommitAsync();
+            return new(result.Success, Shown(result.Summary), [.. result.Outputs.Select(Shown)]);
         }
         catch (OperationCanceledException)
         {
@@ -93,12 +102,13 @@ public sealed partial class ModdingOperationService : IDisposable
         catch (Exception exception)
         {
             LogService.Error(exception.Message);
-            return ModdingOperationResult.Failure(exception.Message);
+            return ModdingOperationResult.Failure(Shown(exception.Message));
         }
         finally
         {
             EmbeddedXDeltaPathProvider.Override = null;
             LogService.ProgressComplete();
+            _shown = null;
         }
     }
 
@@ -128,6 +138,6 @@ public sealed partial class ModdingOperationService : IDisposable
     private static string? RequireOutput(string path) => string.IsNullOrWhiteSpace(path) ? "Choose an output path." : null;
     private static string? RequireDirectory(string path) => string.IsNullOrWhiteSpace(path) ? "Choose an output directory." : null;
     private static string? RequireAtLeast(IReadOnlyList<string> paths, int count, string name) => paths.Count < count ? $"Choose at least {count} {name}." : paths.FirstOrDefault(path => !File.Exists(path)) is { } missing ? $"File was not found: {missing}" : null;
-    private void OnLogMessage(ModdingLogMessage message) => LogReceived?.Invoke(message);
+    private void OnLogMessage(ModdingLogMessage message) => LogReceived?.Invoke(new() { Level = message.Level, Message = Shown(message.Message) });
     private void OnProgress(ModdingProgress progress) => ProgressChanged?.Invoke(progress);
 }

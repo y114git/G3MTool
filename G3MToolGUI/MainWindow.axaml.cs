@@ -26,13 +26,17 @@ public sealed partial class MainWindow : Window, IDisposable
     public MainWindow()
     {
         InitializeComponent();
+        foreach (var box in (TextBox[])[OriginalPathBox, PrimaryPathBox, AdditionalPathsBox, OutputPathBox]) AcceptDroppedFiles(box);
         _operations = new(new ScriptInteraction
         {
             Question = message => Dispatcher.UIThread.InvokeAsync(async () => await ShowScriptInputAsync("Script question", message, "", false, true) is not null),
             Input = (title, label, value, multiline) => Dispatcher.UIThread.InvokeAsync(() => ShowScriptInputAsync(title, label, value, multiline)),
             OpenFile = (filter, path) => Dispatcher.UIThread.InvokeAsync(() => PickScriptFileAsync(filter, path, false)),
             SaveFile = (filter, path) => Dispatcher.UIThread.InvokeAsync(() => PickScriptFileAsync(filter, path, true)),
-            ChooseDirectory = () => Dispatcher.UIThread.InvokeAsync(() => PickFolderAsync("Choose script directory"))
+            ChooseDirectory = () => Dispatcher.UIThread.InvokeAsync(() => PickFolderAsync("Choose script directory")),
+            // The library asks from the worker thread and waits for the answer.
+            Password = name => Dispatcher.UIThread.InvokeAsync(() => ShowScriptInputAsync("Archive password", "Password for " + name, "", false, secret: true)).GetAwaiter().GetResult(),
+            Choose = entries => Dispatcher.UIThread.InvokeAsync(() => ShowEntryChoiceAsync(entries)).GetAwaiter().GetResult()
         });
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "unknown";
         BuildVersionText.Text = $"G3MTool (GUI) - {version}";
@@ -105,7 +109,8 @@ public sealed partial class MainWindow : Window, IDisposable
         SetVisible(view.SupportsXDeltaPath, XDeltaPathLabel, XDeltaPathBox, XDeltaBrowseButton);
         SetVisible(view.SupportsTimeLimit, TimeLimitLabel, TimeLimitBox);
         SetVisible(view.SupportsReportPath, ReportPathLabel, ReportPathBox, ReportBrowseButton);
-        AdvancedExpander.IsVisible = view.SupportsXDeltaPath || view.SupportsTimeLimit || view.SupportsReportPath;
+        SetVisible(view.HasOutput, KeyPathLabel, KeyPathBox, KeyBrowseButton, KeyAliasLabel, KeyAliasBox, KeyPasswordBox);
+        AdvancedExpander.IsVisible = view.SupportsXDeltaPath || view.SupportsTimeLimit || view.SupportsReportPath || view.HasOutput;
         UpdateStudioButtons();
         OperationCard.Opacity = 0.86;
         Dispatcher.UIThread.Post(() =>
@@ -183,6 +188,9 @@ public sealed partial class MainWindow : Window, IDisposable
         ResetOperationFields();
         CachePathBox.Text = string.Empty;
         XDeltaPathBox.Text = string.Empty;
+        KeyPathBox.Text = string.Empty;
+        KeyAliasBox.Text = string.Empty;
+        KeyPasswordBox.Text = string.Empty;
         BatchModeCheck.IsChecked = false;
         ConfigureOperation();
     }
@@ -201,6 +209,9 @@ public sealed partial class MainWindow : Window, IDisposable
             XDeltaPath = view.SupportsXDeltaPath ? XDeltaPathBox.Text?.Trim() ?? string.Empty : string.Empty,
             TimeLimit = view.SupportsTimeLimit ? TimeLimitBox.Text?.Trim() ?? string.Empty : string.Empty,
             ReportPath = view.SupportsReportPath ? ReportPathBox.Text?.Trim() ?? string.Empty : string.Empty,
+            KeyPath = view.HasOutput ? KeyPathBox.Text?.Trim() ?? string.Empty : string.Empty,
+            KeyAlias = KeyAliasBox.Text?.Trim() ?? string.Empty,
+            KeyPassword = KeyPasswordBox.Text ?? string.Empty,
             UseCodeMerge = view.SupportsMergeOptions && CodeMergeCheck.IsChecked == true,
             UsePropertyMerge = view.SupportsMergeOptions && PropertiesMergeCheck.IsChecked == true,
             UseSequentialMerge = view.SupportsSequentialMerge && SequentialMergeCheck.IsChecked == true,

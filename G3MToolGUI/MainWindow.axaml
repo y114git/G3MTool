@@ -90,7 +90,7 @@
               </StackPanel>
 
               <Expander Name="AdvancedExpander" Grid.Row="7" Grid.ColumnSpan="3" Header="Advanced" Padding="0,6,0,0">
-                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="145,*,Auto" RowSpacing="4" ColumnSpacing="10">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="145,*,Auto" RowSpacing="4" ColumnSpacing="10">
                   <TextBlock Name="XDeltaPathLabel" Text="XDelta program" VerticalAlignment="Center" FontWeight="SemiBold" />
                   <TextBox Name="XDeltaPathBox" Grid.Column="1" PlaceholderText="Optional, replaces the bundled xdelta" />
                   <Button Name="XDeltaBrowseButton" Grid.Column="2" Click="BrowseXDelta">Browse</Button>
@@ -101,6 +101,16 @@
 
                   <TextBlock Name="TimeLimitLabel" Grid.Row="1" Text="Script time limit" VerticalAlignment="Center" FontWeight="SemiBold" />
                   <TextBox Name="TimeLimitBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" PlaceholderText="Seconds, empty for no limit" />
+
+                  <TextBlock Name="KeyPathLabel" Grid.Row="3" Text="APK signing key" VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <TextBox Name="KeyPathBox" Grid.Row="3" Grid.Column="1" PlaceholderText="For an APK output. Default: a local key made once" />
+                  <Button Name="KeyBrowseButton" Grid.Row="3" Grid.Column="2" Click="BrowseKey">Browse</Button>
+
+                  <TextBlock Name="KeyAliasLabel" Grid.Row="4" Text="Key alias, password" VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <Grid Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <TextBox Name="KeyAliasBox" PlaceholderText="Alias, empty for the first key" />
+                    <TextBox Name="KeyPasswordBox" Grid.Column="1" PasswordChar="●" PlaceholderText="Password of the key file" />
+                  </Grid>
                 </Grid>
               </Expander>
 

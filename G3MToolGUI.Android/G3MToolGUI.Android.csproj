@@ -52,7 +52,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="$(Shared)**\*.cs" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared)Program.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="$(Cli)Services\Execution\XDeltaFile.cs;$(Cli)Services\Execution\ScriptOutputTarget.cs;$(Cli)Services\Patching\BatchPatchService.cs;$(Cli)Commands\InfoPrinter.cs;$(Cli)Commands\InfoResourceListing.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="$(Cli)Services\Application\ToolPaths.cs;$(Cli)Services\Execution\XDeltaFile.cs;$(Cli)Services\Execution\ScriptOutputTarget.cs;$(Cli)Services\Patching\BatchPatchService.cs;$(Cli)Commands\InfoPrinter.cs;$(Cli)Commands\InfoResourceListing.cs" Link="Services\%(Filename)%(Extension)" />
     <AndroidAsset Include="..\LICENSE;..\THIRD_PARTY_NOTICES.md" Link="Assets\%(Filename)%(Extension)" />
     <AndroidAsset Include="..\licenses\*.txt" Link="Assets\licenses\%(Filename)%(Extension)" />
     <AvaloniaXaml Include="$(Shared)App.axaml;$(Shared)Styles.axaml" Link="%(Filename)%(Extension)" />

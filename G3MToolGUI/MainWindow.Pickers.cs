@@ -1,7 +1,9 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using G3MLib.Modding.Logging;
+using G3MLib.Packages;
 using G3MToolGUI.Services;
 
 namespace G3MToolGUI;
@@ -28,7 +30,7 @@ public sealed partial class MainWindow
         }
         if (operation == ModdingOperation.MergePatches)
         {
-            var extension = Path.GetExtension(OriginalPathBox.Text);
+            var extension = ArchivePaths.IsArchive(OriginalPathBox.Text ?? "") ? ".win" : Path.GetExtension(OriginalPathBox.Text);
             PrimaryPathBox.Text = await SavePathAsync("Choose merged data output", "merged" + (string.IsNullOrEmpty(extension) ? ".win" : extension)) ?? PrimaryPathBox.Text;
             return;
         }
@@ -98,7 +100,7 @@ public sealed partial class MainWindow
         ReportPathBox.Text = await SavePathAsync("Choose merge report", "merge.md") ?? ReportPathBox.Text;
     }
 
-    private Task<string?> ShowScriptInputAsync(string title, string label, string value, bool multiline, bool question = false)
+    private Task<string?> ShowScriptInputAsync(string title, string label, string value, bool multiline, bool question = false, bool secret = false)
     {
         var dialog = new Window
         {
@@ -111,7 +113,7 @@ public sealed partial class MainWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ShowInTaskbar = false
         };
-        var input = new TextBox { Name = "ScriptInput", Text = value, AcceptsReturn = multiline, MinHeight = multiline ? 140 : 0 };
+        var input = new TextBox { Name = "ScriptInput", Text = value, AcceptsReturn = multiline, MinHeight = multiline ? 140 : 0, PasswordChar = secret ? '●' : default };
         var accept = new Button { Name = "ScriptAccept", Content = question ? "Yes" : "OK", IsDefault = true };
         var cancel = new Button { Name = "ScriptCancel", Content = question ? "No" : "Cancel", IsCancel = true };
         accept.Click += (_, _) => dialog.Close(question ? "yes" : input.Text ?? "");
@@ -130,6 +132,56 @@ public sealed partial class MainWindow
         dialog.Opened += (_, _) => { if (!question) input.Focus(); };
         return dialog.ShowDialog<string?>(this);
     }
+
+    private Task<string?> ShowEntryChoiceAsync(IReadOnlyList<string> entries)
+    {
+        var dialog = new Window
+        {
+            Title = "Choose a file in the archive",
+            Width = 480,
+            MinWidth = 320,
+            MaxHeight = 650,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false
+        };
+        var list = new ListBox { Name = "ArchiveEntries", ItemsSource = entries, SelectedIndex = 0, MaxHeight = 360 };
+        var accept = new Button { Name = "EntryAccept", Content = "OK", IsDefault = true };
+        var cancel = new Button { Name = "EntryCancel", Content = "Cancel", IsCancel = true };
+        accept.Click += (_, _) => dialog.Close(list.SelectedItem as string);
+        cancel.Click += (_, _) => dialog.Close(null);
+        var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        panel.Children.Add(list);
+        panel.Children.Add(new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Children = { cancel, accept }
+        });
+        dialog.Content = panel;
+        dialog.Opened += (_, _) => list.Focus();
+        return dialog.ShowDialog<string?>(this);
+    }
+
+    // A dropped file or folder gives the box its path; a box with several lines adds one.
+    private static void AcceptDroppedFiles(TextBox box)
+    {
+        DragDrop.SetAllowDrop(box, true);
+        box.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            var paths = e.DataTransfer.TryGetFiles()?.Select(item => item.TryGetLocalPath()).OfType<string>().ToList();
+            if (paths is not { Count: > 0 }) return;
+            box.Text = box.AcceptsReturn && !string.IsNullOrWhiteSpace(box.Text)
+                ? box.Text.TrimEnd() + Environment.NewLine + string.Join(Environment.NewLine, paths)
+                : string.Join(Environment.NewLine, box.AcceptsReturn ? paths : paths.Take(1));
+            e.Handled = true;
+        });
+    }
+
+    private void BrowseKey(object? sender, RoutedEventArgs e) => Observe(BrowseKeyAsync());
+
+    private async Task BrowseKeyAsync() => KeyPathBox.Text = await PickFileAsync("Choose APK signing key") ?? KeyPathBox.Text;
 
     private async Task<string?> PickScriptFileAsync(string filter, string suggestedPath, bool save)
     {

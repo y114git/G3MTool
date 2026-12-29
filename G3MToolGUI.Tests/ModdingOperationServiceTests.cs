@@ -8,6 +8,50 @@ namespace G3MToolGUI.Tests;
 public sealed class ModdingOperationServiceTests
 {
     [Fact]
+    public async Task ArchivePathsAreWrittenBackAndShownWithoutPasswords()
+    {
+        var directory = Directory.CreateTempSubdirectory("g3mtool-gui-archives-").FullName;
+        try
+        {
+            var original = Path.Combine(directory, "data.win");
+            var locked = Path.Combine(directory, "locked.zip");
+            await File.WriteAllBytesAsync(original, [1, 2, 3, 4], TestContext.Current.CancellationToken);
+            await using (var zip = new ICSharpCode.SharpZipLib.Zip.ZipOutputStream(File.Create(locked)) { Password = "s3cret" })
+            {
+                await zip.PutNextEntryAsync(new ICSharpCode.SharpZipLib.Zip.ZipEntry("data.win"), TestContext.Current.CancellationToken);
+                await zip.WriteAsync(new byte[] { 1, 2, 3, 4, 5 }, TestContext.Current.CancellationToken);
+                await zip.CloseEntryAsync(TestContext.Current.CancellationToken);
+            }
+            var asked = 0;
+            using var service = new ModdingOperationService(new ScriptInteraction
+            {
+                Question = _ => throw new InvalidOperationException(),
+                Input = (_, _, _, _) => throw new InvalidOperationException(),
+                OpenFile = (_, _) => throw new InvalidOperationException(),
+                SaveFile = (_, _) => throw new InvalidOperationException(),
+                ChooseDirectory = () => throw new InvalidOperationException(),
+                Password = _ => { asked++; return "s3cret"; }
+            });
+            var log = new List<string>();
+            service.LogReceived += message => log.Add(message.Message);
+            var patch = Path.Combine(directory, "change.xdelta");
+            var created = await service.RunAsync(new() { Operation = ModdingOperation.CreateXDelta, OriginalPath = original, PrimaryPath = locked + "/data.win", OutputPath = patch }, TestContext.Current.CancellationToken);
+            Assert.True(created.Success, created.Summary);
+            Assert.Equal(1, asked);
+            var output = Path.Combine(directory, "out.zip") + "/game/data.win";
+            var applied = await service.RunAsync(new() { Operation = ModdingOperation.ApplyXDelta, OriginalPath = original, PrimaryPath = patch, OutputPath = output }, TestContext.Current.CancellationToken);
+            Assert.True(applied.Success, applied.Summary);
+            Assert.EndsWith("out.zip/game/data.win", Assert.Single(applied.Outputs), StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(directory, "out.zip")));
+            var wrong = await service.RunAsync(new() { Operation = ModdingOperation.Inspect, PrimaryPath = locked + "(wr0ng)" }, TestContext.Current.CancellationToken);
+            Assert.False(wrong.Success);
+            Assert.Contains("Incorrect archive password", wrong.Summary, StringComparison.Ordinal);
+            Assert.DoesNotContain(log.Append(wrong.Summary), line => line.Contains("wr0ng", StringComparison.Ordinal) || line.Contains("s3cret", StringComparison.Ordinal));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task BatchMergePreservesExistingReportsAndRepeatedOutputs()
     {
         var directory = Directory.CreateTempSubdirectory("g3mtool-gui-merge-outputs-").FullName;

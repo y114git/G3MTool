@@ -4,6 +4,7 @@
 
 ### Added
 
+- Paths can lead into archives and APKs, for example `game.apk/assets/game.droid` or `mods/pack.7z(password)/data.win`. A missing password and the file to open are asked in a window. Output paths inside a `.zip` or `.apk` change that file, and an APK is signed again, with your key or a local one. Files can be dropped on the path boxes.
 - G3MTool GUI runs on Android 8 and newer as an app (`.apk`), on phones and tablets. Patches, merges, compares, batches, scripts and xdelta patches work as on a computer. **Run a program** starts only programs of the device, and xdelta patches that use FGK compression are refused.
 
 ### Changed
