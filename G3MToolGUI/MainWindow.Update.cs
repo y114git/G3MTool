@@ -140,7 +140,8 @@ public sealed partial class MainWindow
             if (!AndroidDevice.Install(apk)) OpenLink(offer.Url.AbsoluteUri);
             ProgressText.Text = "Download complete.";
 #else
-            await UpdateInstaller.InstallAsync(http, offer, true, _cancellation.Token);
+            // Hidden while the new program starts, so that only one window shows; it comes back when the update fails.
+            await UpdateInstaller.InstallAsync(http, offer, true, Hide, _cancellation.Token);
             _installing = false;
             Close();
 #endif
@@ -151,7 +152,8 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
-            if (!_isRunning && (!startup || _installing)) ProgressText.Text = "Update failed: " + e.Message;
+            if (_installing && !IsVisible) Show();
+            if (!_isRunning && (!startup || _installing || e is UpdateException { Error: UpdateError.Unverified })) ProgressText.Text = "Update failed: " + e.Message;
             AddLog(new ModdingLogMessage { Level = ModdingLogLevel.Error, Message = "Update failed: " + e.Message });
         }
         finally

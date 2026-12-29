@@ -76,6 +76,7 @@ public sealed class UpdateFeed(string product, Uri releasesUrl, string downloadP
     public async Task<UpdateOffer?> CheckAsync(HttpClient http, SemVer current, bool prerelease, string os, string arch, CancellationToken cancellationToken = default)
     {
         UpdateOffer? best = null;
+        var unverified = false;
         for (var page = 1; ; page++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{releasesUrl}?per_page=100&page={page}"));
@@ -84,9 +85,12 @@ public sealed class UpdateFeed(string product, Uri releasesUrl, string downloadP
             using var response = await http.SendAsync(request, cancellationToken);
             if (RetryAt(response) is { } retry) throw new UpdateException(UpdateError.RateLimited, $"GitHub limits update checks. Try again at {retry.LocalDateTime:t}.");
             response.EnsureSuccessStatusCode();
-            best = Pick(await response.Content.ReadAsStringAsync(cancellationToken), best?.Version ?? current, prerelease, os, arch) ?? best;
-            if (!response.Headers.TryGetValues("Link", out var links) || !links.Any(link => link.Contains("rel=\"next\"", StringComparison.Ordinal))) return best;
+            best = Pick(await response.Content.ReadAsStringAsync(cancellationToken), best?.Version ?? current, prerelease, os, arch, ref unverified) ?? best;
+            if (!response.Headers.TryGetValues("Link", out var links) || !links.Any(link => link.Contains("rel=\"next\"", StringComparison.Ordinal))) break;
         }
+        if (best is null && unverified)
+            throw new UpdateException(UpdateError.Unverified, "A newer version is available, but its download cannot be verified. Visit https://github.com/y114git/G3MTool/releases");
+        return best;
     }
 
     // Null when the response is not GitHub's rate limit: 429, or 403 with the headers that say so.
@@ -101,6 +105,12 @@ public sealed class UpdateFeed(string product, Uri releasesUrl, string downloadP
 
     /// <summary>The highest eligible release above current that has a file for os and arch with a SHA-256 digest; null when none (never a downgrade).</summary>
     public UpdateOffer? Pick(string json, SemVer current, bool prerelease, string os, string arch)
+    {
+        var unverified = false;
+        return Pick(json, current, prerelease, os, arch, ref unverified);
+    }
+
+    private UpdateOffer? Pick(string json, SemVer current, bool prerelease, string os, string arch, ref bool unverified)
     {
         UpdateOffer? best = null;
         var prefix = $"G3MTool-{product}-{os}-{arch}-";
@@ -122,7 +132,11 @@ public sealed class UpdateFeed(string product, Uri releasesUrl, string downloadP
                 var digest = Text(asset, "digest") ?? "";
                 if (digest.Length != 71 || !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ||
                     !digest[7..].All(Uri.IsHexDigit) || !asset.TryGetProperty("size", out var size) ||
-                    size.ValueKind != JsonValueKind.Number || !size.TryGetInt64(out var length) || length <= 0) continue;
+                    size.ValueKind != JsonValueKind.Number || !size.TryGetInt64(out var length) || length <= 0)
+                {
+                    unverified = true;
+                    continue;
+                }
                 best = new UpdateOffer(version, name, new Uri(url), length, digest[7..].ToLowerInvariant());
             }
         }

@@ -31,7 +31,7 @@ internal static class UpdateCommand
                 if (install)
                 {
                     if (UpdateFeed.CurrentOs == "Android") throw new InvalidOperationException($"Download and unpack the Termux update from {offer.Url}.");
-                    await UpdateInstaller.InstallAsync(http, offer, false, Program.Cancellation);
+                    await UpdateInstaller.InstallAsync(http, offer, false, cancellationToken: Program.Cancellation);
                     installed = true;
                 }
             }
