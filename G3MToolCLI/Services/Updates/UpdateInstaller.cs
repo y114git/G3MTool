@@ -207,7 +207,15 @@ internal static class UpdateInstaller
                 throw;
             }
         }
-        else if (OperatingSystem.IsWindows()) File.Replace(staged, target, backup);
+        else if (OperatingSystem.IsWindows())
+        {
+            try { File.Replace(staged, target, backup); }
+            catch when (!File.Exists(target) && File.Exists(backup))
+            {
+                File.Move(backup, target); // Windows can fail between its two renames
+                throw;
+            }
+        }
         else
         {
             File.Copy(target, backup);
