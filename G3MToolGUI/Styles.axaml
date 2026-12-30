@@ -99,12 +99,21 @@
     </Setter>
   </Style>
   <Style Selector="Button:pointerover"><Setter Property="Background" Value="#3A4A43" /></Style>
+  <Style Selector="Button:pressed"><Setter Property="Background" Value="#222B27" /></Style>
+  <!-- The theme paints a hovered or pressed button in its own grey, without the border -->
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+    <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+  </Style>
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="#039D5B" />
     <Setter Property="BorderBrush" Value="#6DE985" />
     <Setter Property="Foreground" Value="#FFFFFF" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
+  <Style Selector="Button.primary:pointerover"><Setter Property="Background" Value="#02894F" /></Style>
+  <Style Selector="Button.primary:pressed"><Setter Property="Background" Value="#027043" /></Style>
   <Style Selector="Button.social">
     <Setter Property="Width" Value="38" />
     <Setter Property="Height" Value="38" />
@@ -116,7 +125,7 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinWidth" Value="0" />
   </Style>
-  <Style Selector="Button.website:pointerover"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="Button.website:pointerover, Button.website:pressed"><Setter Property="Background" Value="Transparent" /></Style>
   <Style Selector="TextBox">
     <Setter Property="Background" Value="#CC171717" />
     <Setter Property="BorderBrush" Value="#70616B78" />
