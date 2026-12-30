@@ -202,8 +202,8 @@ public sealed class ModdingOperationServiceTests
             result = await service.RunAsync(new ModdingOperationRequest { Operation = ModdingOperation.BatchCreate, OriginalPath = original, InputPaths = [invalid, script], OutputPath = Path.Combine(directory, "batch"), ContinueOnError = true }, TestContext.Current.CancellationToken);
             Assert.False(result.Success);
             Assert.Contains("1/2 completed; 1 failed", result.Summary, StringComparison.Ordinal);
-            Assert.Single(result.Outputs);
-            Assert.True(File.Exists(result.Outputs[0]));
+            var item = Assert.Single(result.Outputs);
+            Assert.True(File.Exists(item));
         }
         finally
         {

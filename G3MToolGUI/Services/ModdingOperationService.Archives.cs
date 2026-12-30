@@ -41,7 +41,7 @@ public sealed partial class ModdingOperationService
             ModdingOperation.RunScript or ModdingOperation.CreateXDelta or ModdingOperation.ApplyXDelta => paths.Raw,
             _ => paths.Patch
         });
-        IReadOnlyList<string> inputs = operation switch
+        var inputs = operation switch
         {
             // The first argument of a script is its input folder.
             ModdingOperation.RunScript => [.. request.InputPaths.Select((argument, index) => index == 0 && ArchivePaths.IsArchivePath(argument) ? paths.Folder(argument) : argument)],

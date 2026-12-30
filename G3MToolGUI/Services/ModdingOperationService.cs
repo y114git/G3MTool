@@ -54,17 +54,12 @@ public sealed record ModdingOperationResult(bool Success, string Summary, IReadO
     public static ModdingOperationResult Failure(string message) => new(false, message, []);
 }
 
-public sealed partial class ModdingOperationService : IDisposable
+public sealed partial class ModdingOperationService(ScriptInteraction? interaction = null) : IDisposable
 {
     public event Action<ModdingLogMessage>? LogReceived;
     public event Action<ModdingProgress>? ProgressChanged;
 
-    private readonly ScriptInteraction? _interaction;
-
-    public ModdingOperationService(ScriptInteraction? interaction = null)
-    {
-        _interaction = interaction;
-    }
+    private readonly ScriptInteraction? _interaction = interaction;
 
     public async Task<ModdingOperationResult> RunAsync(ModdingOperationRequest request, CancellationToken cancellationToken = default)
     {

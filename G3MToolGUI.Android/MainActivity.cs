@@ -3,21 +3,21 @@ using Android.Content.PM;
 using Android.Runtime;
 using Avalonia.Android;
 
-[assembly: UsesPermission(global::Android.Manifest.Permission.Internet)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.RequestInstallPackages)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.ManageExternalStorage)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
+[assembly: UsesPermission(Android.Manifest.Permission.Internet)]
+[assembly: UsesPermission(Android.Manifest.Permission.RequestInstallPackages)]
+[assembly: UsesPermission(Android.Manifest.Permission.ManageExternalStorage)]
+[assembly: UsesPermission(Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
+[assembly: UsesPermission(Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
 
 namespace G3MToolGUI;
 
 // Turning the screen, a keyboard or a new text size must not restart the activity. A new density must: Avalonia reads it only for a new view.
 [Activity(Label = "G3MTool", Icon = "@mipmap/icon", MainLauncher = true, Exported = true, Theme = "@style/G3MTool.Theme",
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.UiMode | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.Touchscreen | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection,
-    WindowSoftInputMode = global::Android.Views.SoftInput.AdjustResize)]
+    WindowSoftInputMode = Android.Views.SoftInput.AdjustResize)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
-    protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
+    protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         AndroidDevice.Activity = this;
         base.OnCreate(savedInstanceState);
@@ -43,6 +43,6 @@ public sealed class ToolApplication(IntPtr javaReference, JniHandleOwnership tra
     }
 }
 
-[global::Android.Content.ContentProviderAttribute(["space.y114.g3mtool.updates"], Exported = false, GrantUriPermissions = true)]
+[Android.Content.ContentProvider(["space.y114.g3mtool.updates"], Exported = false, GrantUriPermissions = true)]
 [MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/update_paths")]
 public sealed class UpdateFileProvider : AndroidX.Core.Content.FileProvider;

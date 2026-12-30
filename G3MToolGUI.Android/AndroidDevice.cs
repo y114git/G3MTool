@@ -50,7 +50,7 @@ internal static class AndroidDevice
             return;
         }
 
-        using var app = global::Android.Net.Uri.Parse("package:" + Activity.PackageName);
+        using var app = Android.Net.Uri.Parse("package:" + Activity.PackageName);
         using var page = new Intent(Settings.ActionManageAppAllFilesAccessPermission, app);
         try
         {
@@ -65,7 +65,7 @@ internal static class AndroidDevice
     }
 
     /// <summary>Tells the system files or folders were written by their paths, so its file pickers show them.</summary>
-    public static void Index(string[] paths) => global::Android.Media.MediaScannerConnection.ScanFile(Application.Context, paths, null, null);
+    public static void Index(string[] paths) => Android.Media.MediaScannerConnection.ScanFile(Application.Context, paths, null, null);
 
     /// <summary>Goes to the background as the home button does, so a running operation and the filled fields stay.</summary>
     public static void Leave() => Activity.MoveTaskToBack(true);
@@ -81,7 +81,7 @@ internal static class AndroidDevice
     public static string? LocalPath(Uri uri)
     {
         if (uri.IsFile) return uri.LocalPath;
-        if (uri.Scheme != "content" || !HasFileAccess || global::Android.Net.Uri.Parse(uri.OriginalString) is not { } link) return null;
+        if (uri.Scheme != "content" || !HasFileAccess || Android.Net.Uri.Parse(uri.OriginalString) is not { } link) return null;
         var id = DocumentsContract.IsTreeUri(link)
             ? uri.OriginalString.Contains("/document/", StringComparison.Ordinal) ? DocumentsContract.GetDocumentId(link) : DocumentsContract.GetTreeDocumentId(link)
             : DocumentsContract.IsDocumentUri(Activity, link) ? DocumentsContract.GetDocumentId(link) : null;
@@ -98,7 +98,7 @@ internal static class AndroidDevice
     }
 
     // The provider gives a number and a name, which a file in another folder can have too: the opened file itself tells its path.
-    private static string? OpenedPath(global::Android.Net.Uri link)
+    private static string? OpenedPath(Android.Net.Uri link)
     {
         try
         {

@@ -83,3 +83,12 @@ dotnet_diagnostic.IDE0002.severity = none
 dotnet_diagnostic.CA1303.severity = none
 # Public methods that mirror the script API keep the parameters of the API even when this host ignores them.
 dotnet_code_quality_unused_parameters = non_public
+
+[*.cs]
+# Parentheses that show how the operators group are kept.
+dotnet_diagnostic.IDE0047.severity = none
+dotnet_diagnostic.IDE0048.severity = none
+
+# The tests write JSON as ordinary strings.
+[*Tests/**.cs]
+dotnet_diagnostic.JSON002.severity = none

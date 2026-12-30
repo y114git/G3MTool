@@ -126,14 +126,14 @@ public class ExecuteServiceTests
 #pragma warning disable CA2000 // the data model owns what is added to it
                 GameMakerEmbeddedTexture page = new() { Name = data.Strings.MakeString("Texture 0"), Scaled = 1, TextureData = new() { Image = new G3MLib.DataFile.Util.GMImage(8, 8).ConvertToPng() } };
                 data.EmbeddedTextures.Add(page);
-                foreach (ushort size in (ushort[])[32, 640])
+                foreach (var size in (ushort[])[32, 640])
                 {
                     GameMakerTexturePageItem item = new() { TexturePage = page, SourceWidth = 1, SourceHeight = 1, TargetWidth = 1, TargetHeight = 1, BoundingWidth = size, BoundingHeight = size };
                     data.TexturePageItems.Add(item);
                     data.Sprites.Add(new GameMakerSprite { Name = data.Strings.MakeString("spr_" + size), Width = size, Height = size, Textures = { new GameMakerSprite.TextureEntry { Texture = item } } });
                 }
                 GameMakerSprite animated = new() { Name = data.Strings.MakeString("spr_animated"), Width = 1, Height = 1 };
-                foreach (ushort x in (ushort[])[2, 3])
+                foreach (var x in (ushort[])[2, 3])
                 {
                     GameMakerTexturePageItem item = new() { TexturePage = page, SourceX = x, SourceWidth = 1, SourceHeight = 1, TargetWidth = 1, TargetHeight = 1, BoundingWidth = 1, BoundingHeight = 1 };
                     data.TexturePageItems.Add(item);
