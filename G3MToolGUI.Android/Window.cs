@@ -57,7 +57,7 @@ public class Window : ContentControl
         }
 
 #pragma warning disable CA2000 // the main window lives as long as the app
-        var screen = new Panel { Background = ThemeBrush("WindowBackgroundBrush"), Children = { new MainWindow() } };
+        var screen = new Panel { Children = { new MainWindow() } };
 #pragma warning restore CA2000
         var window = (MainWindow)screen.Children[0];
         window.Loaded += window.StartUpdates;
@@ -117,6 +117,7 @@ public class Window : ContentControl
     private static void Follow(TopLevel root, Panel screen)
     {
         var keyboard = 0.0;
+        root.Background = ThemeBrush("WindowBackgroundBrush"); // also behind the system bars
         root.InsetsManager?.SafeAreaChanged += Fit;
         root.ScalingChanged += Fit; // before the first layout the scale the safe area is computed with is still 1
         root.InputPane?.StateChanged += OnKeyboard;
