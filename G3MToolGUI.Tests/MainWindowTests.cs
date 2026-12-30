@@ -53,6 +53,7 @@ public sealed class MainWindowTests : IDisposable
             Assert.Equal("Busy", progress.Text);
             installing.SetValue(window, false);
             window.Close();
+            return true; // Dispatch waits only for a Func<Task<T>>: without a result the test would end at its first await
         }, TestContext.Current.CancellationToken);
     }
 
@@ -221,6 +222,7 @@ public sealed class MainWindowTests : IDisposable
                 Assert.Equal(Enumerable.Range(15, 15).Select(number => "line " + number), log.Inlines!.Cast<Run>().Select(run => run.Text!.Trim('x', '\r', '\n').Split(": ")[1]));
             }
             finally { window.Close(); }
+            return true;
         }, TestContext.Current.CancellationToken);
     }
 
@@ -252,6 +254,7 @@ public sealed class MainWindowTests : IDisposable
                 Assert.Null(await password);
             }
             finally { window.Close(); }
+            return true;
         }, TestContext.Current.CancellationToken);
     }
 

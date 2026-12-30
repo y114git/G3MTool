@@ -126,6 +126,7 @@ public sealed class LayoutTests
                     window.Close();
                 }
             }
+            return true; // Dispatch waits only for a Func<Task<T>>: without a result the test would end at its first await
         }, TestContext.Current.CancellationToken);
     }
 
