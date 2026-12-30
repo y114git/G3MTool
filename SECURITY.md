@@ -40,5 +40,6 @@ Please report security issues privately.
 
 - CLI `execute` and the GUI script/program workflows run with user permissions.
   Treat untrusted scripts and programs as untrusted code execution.
-- G3MTool runs locally. Neither application implements telemetry or automatic
-  updates.
+- The GUI checks GitHub for updates at startup by default. You can turn off
+  startup checks in **Updates**. The CLI checks when you run `update`.
+  An update installs after you confirm it or pass `--yes` in the CLI.

@@ -45,7 +45,7 @@ G3MTool provides command-line and graphical front ends for G3MLib. Both work wit
 - **G3MTool CLI** is the command-line interface for automation, scripts, and interactive terminal use.
 - **G3MTool GUI** is the cross-platform graphical interface for patching, merging, comparison, inspection, batch work, scripts, and external programs.
 
-Release archives contain one self-contained executable plus the required license notices. Choose the archive matching both the application and your operating system/architecture.
+Choose a release for your application, operating system and processor. Desktop ZIPs contain the self-contained executable or the macOS GUI app bundle and license notices. On Android, the GUI comes as an APK and the CLI comes as a ZIP with its runtime files.
 
 Supported data-file extensions are `.win`, `.ios`, `.droid`, and `.unx`.
 
@@ -80,7 +80,7 @@ Xdelta patches run without the xdelta program there, so patches with FGK compres
 
 G3MTool GUI exposes G3MLib-based patch, merge, comparison, inspection, validation, batch, XDelta, script, and external-program workflows without command-line arguments. It shows live progress and selectable, colour-coded activity logs.
 
-The GUI executable is named `G3MToolGUI.exe` on Windows and `G3MToolGUI` on Linux and macOS.
+Open `G3MToolGUI.exe` on Windows, `G3MToolGUI` on Linux or `G3MToolGUI.app` on macOS.
 
 Open **Updates** under the version number to check GitHub or change the settings. The GUI checks at startup by default. You can include prereleases, install an update, leave it for later or skip that version. A manual check shows skipped versions too. After the download passes its SHA-256 check, the GUI restarts on a computer or opens the Android installer on a phone.
 
@@ -100,13 +100,14 @@ Global options:
 | --- | --- |
 | `-v`, `--verbose` | Print verbose command output |
 | `-l`, `--log <path>` | Write a log file. Use `--log default` for `logs/{command}_{timestamp}.log` next to the executable |
-| `--json` | Machine-readable JSON output for `patch`, `diff`, `xpatch`, `execute xdelta`, `info`, and `update` |
+| `--json` | Machine-readable JSON output for `patch`, `diff`, `xpatch`, `execute`, `info`, and `update` |
 | `--xdelta-path <path>` | Use this xdelta executable instead of the bundled one |
+| `--key <file>`, `--key-alias <name>`, `--key-password <password>` | Choose the key used when writing an APK |
 | `--version`, `-V` | Print the application version |
 
 ### Archives and APKs
 
-Every data, patch and script path can lead into an archive: `game.apk/assets/game.droid`, `mods/pack.zip/folder/data.win`, `outer.zip/inner.apk/assets/game.droid`. zip, apk, apkm, xapk, apks, jar, 7z, rar, tar, tar.gz, tar.bz2, tar.xz and gz are read. An archive named alone stands for the GameMaker data file inside it.
+DATA, patch and script paths can lead into an archive, for example `game.apk/assets/game.droid`, `mods/pack.zip/folder/data.win` or `outer.zip/inner.apk/assets/game.droid`. Supported input formats are ZIP, APK, APKM, XAPK, APKS, JAR, 7z, RAR, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and GZ. A DATA path that stops at the archive selects its sole matching DATA file. See [Archives and APKs](https://g3m.gitbook.io/g3m-wiki/g3mtool/commands#archives-and-apks) for exceptions and output paths.
 
 A password goes after the archive name, `pack.zip(password)/data.win`, and ends at the first `)` followed by a separator or the end of the path. Without it, the terminal asks. A path that exists on disk as written is used as it is.
 

@@ -13,7 +13,7 @@ If you redistribute a release archive, include:
 
 ### xdelta3
 
-- Used for xdelta patch create/apply support.
+- Bundled with the desktop CLI and GUI for xdelta patch creation and application.
 - Upstream project: <https://github.com/jmacd/xdelta>
 - Upstream license: Apache-2.0
 - Local binaries bundled in:
@@ -37,7 +37,10 @@ If you redistribute a release archive, include:
 - License: GPL-3.0-only
 - Includes UndertaleModLib-derived code under GPL-3.0 and Underanalyzer-derived
   code under MPL-2.0.
-- License texts: `LICENSE`, `licenses/GPL-3.0.txt`, and `licenses/MPL-2.0.txt`.
+- Mobile builds also include code derived from xdelta 3.1.0 for reading
+  DJW-compressed patches under Apache-2.0.
+- License texts: `LICENSE`, `licenses/GPL-3.0.txt`, `licenses/MPL-2.0.txt`, and
+  `licenses/Apache-2.0.txt`.
 
 ### System.CommandLine
 
@@ -61,7 +64,7 @@ If you redistribute a release archive, include:
 ### SkiaSharp
 
 - Version: `3.119.4`
-- Used by G3MTool GUI and by the Android builds.
+- Used by G3MTool GUI and the Android builds, including native assets for Termux.
 - Includes Skia (BSD-3-Clause) and the libraries it uses.
 - License: MIT
 - License texts: `licenses/MIT.txt` and `licenses/SkiaSharp-notices.txt`
