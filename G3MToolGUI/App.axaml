@@ -3,7 +3,11 @@
              RequestedThemeVariant="Dark"
              x:Class="G3MToolGUI.App">
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#039D5B" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://G3MToolGUI/Styles.axaml" />
   </Application.Styles>
 </Application>

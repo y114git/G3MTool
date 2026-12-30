@@ -15,10 +15,17 @@
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource G3MText}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource G3MMuted}" />
     <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#B89CA3AF" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#CC171717" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#CC171717" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource G3MBorder}" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#66171717" />
+    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#40616B78" />
     <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#2B3431" />
     <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#3A4A43" />
     <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#3A4A43" />
     <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#7A039D5B" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundDisabled" Color="#662B3431" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushDisabled" Color="#40039D5B" />
     <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
     <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
     <!-- Keep the viewport the same size when a scroll bar appears. -->
@@ -122,7 +129,7 @@
     </Setter>
   </Style>
   <Style Selector="Grid > TextBox:empty"><Setter Property="TextWrapping" Value="Wrap" /></Style>
-  <Style Selector="TextBox:focus"><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /></Style>
+  <Style Selector="TextBox[AcceptsReturn=False]"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="#CC171717" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
