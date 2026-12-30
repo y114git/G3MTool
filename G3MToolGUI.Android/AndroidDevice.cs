@@ -64,6 +64,9 @@ internal static class AndroidDevice
         }
     }
 
+    /// <summary>Tells the system files or folders were written by their paths, so its file pickers show them.</summary>
+    public static void Index(string[] paths) => global::Android.Media.MediaScannerConnection.ScanFile(Application.Context, paths, null, null);
+
     /// <summary>Goes to the background as the home button does, so a running operation and the filled fields stay.</summary>
     public static void Leave() => Activity.MoveTaskToBack(true);
 

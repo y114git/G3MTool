@@ -60,8 +60,9 @@ public sealed partial class MainWindow : Window, IDisposable
         PreparePhone();
     }
 
-    // Only the Android build has a body for it
+    // Only the Android build has bodies for these
     partial void PreparePhone();
+    static partial void IndexOutputs(IReadOnlyList<string> outputs);
 
     private OperationView SelectedBaseView => (OperationPicker.SelectedItem as OperationView) ?? OperationView.All[0];
     private OperationView SelectedView => BatchModeCheck.IsChecked == true && BatchOperations.TryGetValue(SelectedBaseView.Operation, out var batchOperation)
@@ -165,6 +166,8 @@ public sealed partial class MainWindow : Window, IDisposable
             OperationProgress.Value = result.Success ? 100 : 0;
             AddLog(new ModdingLogMessage { Level = result.Success ? ModdingLogLevel.Information : ModdingLogLevel.Error, Message = result.Summary });
             foreach (var output in result.Outputs) AddLog(new ModdingLogMessage { Level = ModdingLogLevel.Information, Message = "Output: " + output });
+            ShowNewLines(); // the result does not wait out the pause
+            IndexOutputs(result.Outputs);
         }
         finally
         {

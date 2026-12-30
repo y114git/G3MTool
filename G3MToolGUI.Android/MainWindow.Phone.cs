@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using G3MLib.Modding.Logging;
+using G3MLib.Packages;
 
 namespace G3MToolGUI;
 
@@ -31,6 +32,10 @@ public sealed partial class MainWindow
         };
         Loaded += (_, _) => Observe(AskFileAccessAsync());
     }
+
+    // A file moved into place is not in the system's file pickers until it is reported.
+    static partial void IndexOutputs(IReadOnlyList<string> outputs) =>
+        AndroidDevice.Index([.. outputs.Select(output => ArchivePaths.OuterArchive(output, output: true) ?? output)]);
 
     // Files are used where they are, so the app asks at start until it has the access.
     private async Task AskFileAccessAsync()
