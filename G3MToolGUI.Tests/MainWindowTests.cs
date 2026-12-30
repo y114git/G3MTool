@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using G3MLib.DataFile;
 using G3MLib.Modding.Logging;
 using G3MToolGUI.Services;
 
@@ -194,6 +195,40 @@ public sealed class MainWindowTests : IDisposable
             }
             finally { window.Close(); }
         }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ResultOfAnOperationStaysAfterItsLastProgress()
+    {
+        var folder = Directory.CreateTempSubdirectory("g3mtool-window-").FullName;
+        try
+        {
+            foreach (var name in (string[])["original.win", "modified.win"])
+            {
+                using var data = GameMakerData.CreateNew2026LTS();
+                data.Strings.MakeString(name);
+                await using var file = File.Create(Path.Combine(folder, name));
+                await GameMakerIO.WriteAsync(file, data, cancellationToken: TestContext.Current.CancellationToken);
+            }
+
+            await using var session = HeadlessUnitTestSession.StartNew(typeof(MainWindowTests));
+            await session.Dispatch(async () =>
+            {
+                using var window = new MainWindow();
+                window.Show();
+                window.FindControl<TextBox>("OriginalPathBox")!.Text = Path.Combine(folder, "original.win");
+                window.FindControl<TextBox>("PrimaryPathBox")!.Text = Path.Combine(folder, "modified.win");
+                window.FindControl<TextBox>("OutputPathBox")!.Text = Path.Combine(folder, "new.g3mpatch");
+                await (Task)typeof(MainWindow).GetMethod("RunOperationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null)!;
+                await Task.Delay(500, TestContext.Current.CancellationToken); // late messages would come now
+                Assert.StartsWith("Patch created", window.FindControl<TextBlock>("ProgressText")!.Text, StringComparison.Ordinal);
+                var log = window.FindControl<SelectableTextBlock>("LogBox")!.Inlines!.Cast<Run>().Select(run => run.Text!).ToList();
+                Assert.Contains("Output: ", log[^1], StringComparison.Ordinal);
+                window.Close();
+                return true;
+            }, TestContext.Current.CancellationToken);
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]

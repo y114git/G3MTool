@@ -164,6 +164,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             var request = CreateRequest();
             var result = await Task.Run(() => _operations.RunAsync(request, _cancellation.Token));
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background); // the progress and log lines still queued come before the result
             ProgressText.Text = result.Summary;
             ProgressPercentText.Text = result.Success ? "100%" : "—";
             OperationProgress.Value = result.Success ? 100 : 0;
