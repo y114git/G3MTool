@@ -93,6 +93,9 @@ public sealed partial class MainWindow : Window, IDisposable
         PrimaryLabel.Text = view.PrimaryLabel;
         AdditionalLabel.Text = view.AdditionalLabel;
         OutputLabel.Text = view.OutputLabel;
+        OriginalPathBox.PlaceholderText = view.OriginalHint;
+        PrimaryPathBox.PlaceholderText = view.PrimaryHint;
+        AdditionalPathsBox.PlaceholderText = view.AdditionalHint;
         RunButton.Content = view.Action;
         SetVisible(view.HasOriginal, OriginalLabel, OriginalPathBox, OriginalBrowseButton);
         SetVisible(view.HasPrimary, PrimaryLabel, PrimaryPathBox, PrimaryBrowseButton);

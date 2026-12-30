@@ -188,6 +188,8 @@ public sealed class MainWindowTests : IDisposable
                     Control<TextBox>("PrimaryPathBox").Text = "stale-input.win";
                     Control<ComboBox>("OperationPicker").SelectedItem = item;
                     Assert.Empty(Control<TextBox>("PrimaryPathBox").Text!);
+                    foreach (var box in (string[])["OriginalPathBox", "PrimaryPathBox", "AdditionalPathsBox"])
+                        Assert.True(!Control<TextBox>(box).IsVisible || Control<TextBox>(box).PlaceholderText is { Length: > 0 }, $"{item}: {box} has no hint");
                 }
             }
             finally { window.Close(); }
