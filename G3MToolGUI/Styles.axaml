@@ -130,6 +130,8 @@
   </Style>
   <Style Selector="Grid > TextBox:empty"><Setter Property="TextWrapping" Value="Wrap" /></Style>
   <Style Selector="TextBox[AcceptsReturn=False]"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <!-- An on-screen keyboard that is not told about the lines shows a Done key, which closes it. -->
+  <Style Selector="TextBox[AcceptsReturn=True]"><Setter Property="TextInputOptions.Multiline" Value="True" /></Style>
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="#CC171717" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
