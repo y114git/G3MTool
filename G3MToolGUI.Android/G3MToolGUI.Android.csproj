@@ -84,7 +84,8 @@
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Android" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-    <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" />
+    <!-- Android has no Content items, and the library embeds the same game data. -->
+    <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" ExcludeAssets="contentFiles" />
   </ItemGroup>
 
 </Project>
