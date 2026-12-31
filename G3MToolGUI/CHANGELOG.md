@@ -10,11 +10,12 @@
 
 ### Changed
 
-- Updated to G3MLib 1.2.0: a compare or patch no longer lists every sprite and sound as changed when the files next to a data file are missing, copied scripts and objects work in the game, and calls to a script reach a function that a mod adds to it later.
+- Updated to G3MLib 1.2.1: a compare or patch no longer lists every sprite and sound as changed when the files next to a data file are missing, copied scripts and objects work in the game, and calls to a script reach a function that a mod adds to it later.
 - The window stays responsive while an operation writes many log lines.
 
 ### Fixed
 
+- Patches that add creation code to rooms or instances could fail to apply.
 - Xdelta patches work with file names and folders in any language and with long paths on Windows.
 
 ## [1.0.10] - 2026-12-11
