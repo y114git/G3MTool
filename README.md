@@ -111,7 +111,7 @@ DATA, patch and script paths can lead into an archive, for example `game.apk/ass
 
 A password goes after the archive name, `pack.zip(password)/data.win`, and ends at the first `)` followed by a separator or the end of the path. Without it, the terminal asks. A path that exists on disk as written is used as it is.
 
-An output path inside a `.zip` or `.apk` adds or replaces that file. A merge with no output named saves its patch beside the archive. Encrypted archives and other formats are not written. A changed APK is signed with `--key <file>` (`--key-alias`, password from `G3MTOOL_KEY_PASSWORD` or the prompt, a separate password of the key itself from `G3MTOOL_KEY_ENTRY_PASSWORD` or the prompt) or else with a local key, so an installed app signed with another key must be uninstalled first.
+An output path inside a ZIP, JAR, APK, APKM, XAPK, APKS, 7z, TAR, TAR.GZ or TAR.BZ2 adds or replaces that file. A merge with no output named saves its patch beside the archive. Encrypted archives and other formats are not written. A changed APK is signed with `--key <file>` (`--key-alias`, password from `G3MTOOL_KEY_PASSWORD` or the prompt, a separate password of the key itself from `G3MTOOL_KEY_ENTRY_PASSWORD` or the prompt) or else with a local key, so an installed app signed with another key must be uninstalled first.
 
 The GUI takes the same paths. It asks for a missing password and for the file to open in a window, has the signing key under **Advanced**, and accepts dropped files.
 
