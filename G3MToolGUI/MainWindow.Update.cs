@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using G3MLib.Modding.Logging;
 using G3MToolCLI.Services.Updates;
 
@@ -69,7 +70,7 @@ public sealed partial class MainWindow
 
     private static Window UpdateDialog(string cancel, string other, string primary, params Control[] content)
     {
-        var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        var panel = new StackPanel { Margin = new Avalonia.Thickness(20, 20, 0, 20), Spacing = 12 }; // the place of the scroll bar is the right margin
         panel.Children.AddRange(content);
         var dialog = new Window
         {
@@ -111,7 +112,11 @@ public sealed partial class MainWindow
         {
             var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
             if (!SemVer.TryParse(version, out var current)) return;
-            if (!startup) ProgressText.Text = "Checking for updates…";
+            if (!startup)
+            {
+                ProgressText.Text = "Checking for updates…";
+                Dispatcher.UIThread.Post(ActivityCard.BringIntoView, DispatcherPriority.Loaded); // the answer shows there, below the page of a phone
+            }
             using var http = UpdateFeed.Client();
             var offer = await UpdateFeed.GitHub("GUI").CheckAsync(http, current, _updates.Prereleases, UpdateFeed.CurrentOs, UpdateFeed.CurrentArch);
             if (_isRunning || !IsLoaded) return;

@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         var cancel = new Button { Name = "ScriptCancel", Content = question ? "No" : "Cancel", IsCancel = true };
         accept.Click += (_, _) => dialog.Close(question ? "yes" : input.Text ?? "");
         cancel.Click += (_, _) => dialog.Close(null);
-        var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        var panel = new StackPanel { Margin = new Avalonia.Thickness(20, 20, 0, 20), Spacing = 12 }; // the place of the scroll bar is the right margin
         panel.Children.Add(new ScrollViewer { MaxHeight = 300, Content = new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap } });
         if (!question) panel.Children.Add(input);
         panel.Children.Add(new StackPanel
@@ -152,12 +152,12 @@ public sealed partial class MainWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ShowInTaskbar = false
         };
-        var list = new ListBox { Name = "ArchiveEntries", ItemsSource = entries, SelectedIndex = 0, MaxHeight = 360 };
+        var list = new ListBox { Name = "ArchiveEntries", ItemsSource = entries, SelectedIndex = 0, MaxHeight = 360, ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((name, _) => new TextBlock { Text = name, TextWrapping = Avalonia.Media.TextWrapping.Wrap }) };
         var accept = new Button { Name = "EntryAccept", Content = "OK", Classes = { "primary" }, IsDefault = true };
         var cancel = new Button { Name = "EntryCancel", Content = "Cancel", IsCancel = true };
         accept.Click += (_, _) => dialog.Close(list.SelectedItem as string);
         cancel.Click += (_, _) => dialog.Close(null);
-        var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        var panel = new StackPanel { Margin = new Avalonia.Thickness(20, 20, 0, 20), Spacing = 12 }; // the place of the scroll bar is the right margin
         panel.Children.Add(list);
         panel.Children.Add(new StackPanel
         {
