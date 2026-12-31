@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource G3MText}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource G3MMuted}" />
     <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#B89CA3AF" />
+    <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#CC171717" />
     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#CC171717" />
     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource G3MBorder}" />
